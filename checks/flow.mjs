@@ -75,6 +75,12 @@ try {
   await fill("Cor", "Azul");
   await fill("Preço", "100");
   await fill("Custo privado", "35");
+  await p.getByRole("button", { name: "Valor em reais" }).click();
+  await fill("Desconto da peça", "12.50");
+  await p.getByText(/Preço atual.*87,50/).waitFor();
+  await p.getByRole("button", { name: "Porcentagem" }).click();
+  await fill("Desconto da peça", "10");
+  await p.getByText(/Preço atual.*90,00/).waitFor();
   await p.getByPlaceholder("https://…").fill("https://example.org/anuncio");
   await click("Criar story");
   await p.locator(".preview img").waitFor();
@@ -136,6 +142,11 @@ try {
   await click("Editar");
   await fill("Início", "2026-01-01T12:00");
   await fill("Desconto", "20");
+  await p.getByRole("button", { name: "Valor em reais" }).click();
+  await p.getByText(/Na divulgação.*20,00/).waitFor();
+  await click("Por peça");
+  await fill("Desconto de Saia de teste", "20");
+  await p.getByText(/Na divulgação.*20%/).waitFor();
   await click("Salvar");
   await click("Editar");
   const campaignStory = p.waitForEvent("download");
@@ -182,6 +193,13 @@ try {
   );
   if (process.env.AGENDA_SCREEN)
     await p.screenshot({ path: process.env.AGENDA_SCREEN });
+  await click("Editar entrega");
+  assert.equal(await p.getByText("Excluir peça").count(), 0);
+  p.once("dialog", (d) => d.accept());
+  await click("Cancelar entrega");
+  await p.locator(".undoDelivery").waitFor();
+  await click("Desfazer");
+  await p.locator(".parcel").waitFor();
   await click("Marcar como entregue");
   await p.getByText(/Tudo em dia/).waitFor();
   await click("Financeiro");

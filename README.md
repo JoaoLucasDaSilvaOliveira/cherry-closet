@@ -34,8 +34,16 @@ Para iniciar um banco Neon vazio, rode o servidor local uma vez sem DATABASE_URL
 
 Ao marcar uma peça como Vendida, preencha o nome da cliente, endereço completo e data e hora de Brasília. Escolha Presencial para combinar a visita ou Online · Correios para agendar a postagem. Em vendas antigas, use Agendar entrega.
 
-Em Entregas, use Ver rota para abrir o Google Maps ou Copiar endereço para preparar o envio. Depois, marque como entregue ou postada. Reabrir devolve a peça às pendências. Desfazer a venda remove os dados de entrega.
+Em Entregas, use Ver rota para abrir o Google Maps ou Copiar endereço para preparar o envio. Depois, marque como entregue ou postada. Use Desfazer conclusão para voltar às pendências. Cancelar entrega remove o agendamento, os dados da cliente e os lembretes, preservando a peça e a venda. O botão Desfazer recupera a última alteração enquanto a aba estiver aberta. Desfazer a venda remove os dados de entrega.
 
 No iPhone com iOS 16.4 ou superior, abra o painel pelo ícone da Tela de Início. Em Entregas, toque em Ativar avisos e autorize. Os lembretes são por dispositivo. Para interromper, use Desativar avisos antes de sair da conta.
 
 O envio usa Neon e Vercel Queues em produção. Configure CRON_SECRET como segredo aleatório na Vercel. O cron diário repõe as próximas 48 horas e o salvamento agenda os horários próximos. As chaves VAPID são geradas no Neon. O primeiro aviso sai às 8h ou duas horas antes para compromissos antecipados, quando couber no dia. O segundo sai uma hora antes. Cadastros tardios recebem o aviso aplicável enquanto a entrega ainda está pendente.
+
+## Descontos
+
+Na ficha de uma peça, informe o desconto e escolha % ou R$. Deixe o campo vazio para remover o desconto. Confira o preço final antes de salvar e atualize os anúncios nas plataformas de venda.
+
+Em Campanhas, escolha Todas as peças para aplicar um desconto geral ou Por peça para definir cada valor abaixo da peça selecionada. Promoções exigem desconto em cada peça. Em drops, ele é opcional.
+
+A loja aplica a oferta que mais reduz o preço. Ao fim da campanha, volta a valer o desconto da ficha. A divulgação mostra o maior desconto efetivo por unidade entre as peças participantes ainda à venda.

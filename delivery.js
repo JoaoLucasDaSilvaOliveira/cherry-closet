@@ -7,7 +7,7 @@ export function checkDeliveries(next, previous) {
     }
     const prior = old.get(product.id);
     const d = product.delivery;
-    if (!d && (product.demo || (prior?.sold && !prior.delivery))) continue;
+    if (!d && (product.demo || prior?.sold)) continue;
     if (
       !d ||
       !["home", "post"].includes(d.method) ||

@@ -107,3 +107,76 @@ test("entregas privadas, obrigatórias nas novas vendas e removidas ao desfazer"
   checkDeliveries(next, shop);
   assert.equal(item.delivery, undefined);
 });
+
+test("desconto avulso permanece fora da campanha e o maior vence sem acumular", () => {
+  const product = { ...p, price: 100, offer: { unit: "R$", value: 12.75 } };
+  const campaign = { ...event, type: "Promoção", unit: "%", discount: 20 };
+  const state = { ...shop, products: [product], events: [campaign] };
+  validate(state);
+  assert.equal(catalog(state, 99).products[0].final, 87.25);
+  assert.equal(catalog(state, 100).products[0].final, 80);
+  assert.equal(catalog(state, 200).products[0].final, 87.25);
+  campaign.unit = "R$";
+  product.offer = { unit: "%", value: 30 };
+  assert.equal(catalog(state, 100).products[0].final, 70);
+  assert.equal(catalog(state, 100).products[0].unit, "%");
+  product.offer = undefined;
+  assert.equal(catalog(state, 100).products[0].final, 80);
+  campaign.discount = 100;
+  assert.throws(() => validate(state));
+});
+
+test("a divulgação calcula os máximos por unidade só entre peças participantes à venda", () => {
+  const products = [
+    ["%", 10],
+    ["%", 30],
+    ["R$", 5.25],
+    ["R$", 20],
+  ].map(([unit, value], index) => ({
+    ...p,
+    id: "item-" + index,
+    campaignOffer: { unit, value },
+  }));
+  const state = {
+    ...shop,
+    products,
+    events: [{ ...event, type: "Promoção", perItem: true }],
+  };
+  validate(state);
+  const data = catalog(state, 110);
+  assert.deepEqual(
+    data.products.map((x) => x.final),
+    [44.91, 34.93, 44.65, 29.9],
+  );
+  assert.deepEqual(data.events[0].highlights, [
+    { unit: "%", value: 30, upTo: true },
+    { unit: "R$", value: 20, upTo: true },
+  ]);
+  products[1].sold = true;
+  assert.equal(catalog(state, 110).events[0].highlights[0].value, 10);
+  products[0].campaignOffer = undefined;
+  assert.throws(() => validate(state));
+});
+test("cancelar e restaurar afeta lembretes sem remover venda", () => {
+  const sold = {
+    ...p,
+    sold: true,
+    soldAt: 100,
+    received: 40,
+    delivery: {
+      customer: "Teste",
+      address: "Rua A",
+      at: 99999999,
+      method: "home",
+    },
+  };
+  const cancelled = {
+    ...sold,
+    delivery: undefined,
+  };
+  checkDeliveries({ products: [cancelled] }, { products: [sold] });
+  assert.deepEqual(reminders([cancelled], 1), []);
+  assert.equal(salesReport([cancelled], "all").received, 40);
+  checkDeliveries({ products: [sold] }, { products: [cancelled] });
+  assert.ok(reminders([sold], 1).length > 0);
+});

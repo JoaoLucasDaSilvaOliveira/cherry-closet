@@ -1,3 +1,9 @@
+import {
+  campaignHighlights,
+  campaignOffer,
+  validOffer,
+  priceFor,
+} from "./pricing.js";
 import React, { useState as state, useEffect as effect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -508,6 +514,72 @@ function Categories({ s, save, back, busy }) {
     </>
   );
 }
+function discountText(value, unit) {
+  return unit === "R$" ? money(value) : value.toLocaleString("pt-BR") + "%";
+}
+function campaignText(event) {
+  const offers = event.highlights || [];
+  if (!offers.length) return "";
+  return (
+    (offers.some((o) => o.upTo) ? "Até " : "") +
+    offers.map((o) => discountText(o.value, o.unit)).join(" ou ") +
+    " OFF"
+  );
+}
+function Discount({ label, offer, change, required = false, price }) {
+  const unit = offer?.unit || "%";
+  const value = offer?.value;
+  const valid = validOffer(offer, price || undefined, required);
+  return (
+    <div className="discountControl">
+      <div className="discountInput">
+        <label>
+          {label} ({unit})
+          <input
+            type="number"
+            inputMode="decimal"
+            min={required ? 0.01 : 0}
+            step="0.01"
+            required={required}
+            max={
+              unit === "%"
+                ? 99.99
+                : price
+                  ? Math.round(price * 100 - 1) / 100
+                  : undefined
+            }
+            placeholder="0"
+            value={value || ""}
+            onChange={(e) => change({ unit, value: Number(e.target.value) })}
+          />
+        </label>
+        <div
+          className="unitSwitch"
+          role="group"
+          aria-label={"Unidade de " + label}
+        >
+          {["%", "R$"].map((u) => (
+            <button
+              key={u}
+              type="button"
+              aria-label={u === "%" ? "Porcentagem" : "Valor em reais"}
+              aria-pressed={u === unit}
+              onClick={() => change({ unit: u, value: value ?? 0 })}
+            >
+              {u}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!valid && (
+        <p role="alert">
+          Informe um desconto válido que mantenha o preço acima de zero.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Studio({ p, e, close }) {
   const ad = p.id === e?.id;
   const [title, rename] = state(p.name),
@@ -517,9 +589,11 @@ function Studio({ p, e, close }) {
         : "Tam. " + p.size + "  •  " + money(p.final),
     ),
     [bottom, write] = state(
-      ad && e.discount
-        ? e.discount + "% OFF  •  @icherrycloset"
-        : "@icherrycloset",
+      ad && campaignText(e)
+        ? campaignText(e) + "  •  @icherrycloset"
+        : !ad && p.discount
+          ? discountText(p.discount, p.unit) + " OFF  •  @icherrycloset"
+          : "@icherrycloset",
     ),
     [photo, pick] = state(p.photos[0]),
     [color, tint] = state("#ffe3f2"),
@@ -627,7 +701,16 @@ function Post({ p, close }) {
       p.name + " • Tam. " + p.size,
       p.description || [p.color, p.condition].join(" • "),
       p.measures && "Medidas em cm — " + p.measures,
-      !p.sold && money(p.final),
+      !p.sold &&
+        (p.discount
+          ? "De " +
+            money(p.price) +
+            " por " +
+            money(p.final) +
+            " · " +
+            discountText(p.discount, p.unit) +
+            " OFF"
+          : money(p.final)),
       p.sold
         ? "Segue a Cherry para acompanhar o próximo drop!"
         : p.reserved
@@ -952,7 +1035,7 @@ function Bio({ s, now }) {
       <p>{s.about}</p>
       {s.events.map((e) => (
         <a key={e.id} className="primary" href={"/evento/" + e.id}>
-          {e.name} {e.discount > 0 && "• " + e.discount + "% OFF"}
+          {e.name} {campaignText(e) && "• " + campaignText(e)}
           <When e={e} now={now} />
         </a>
       ))}
@@ -1092,7 +1175,7 @@ function Hero({ e, now, covers }) {
           {e ? (
             <p>
               <When e={e} now={now} />{" "}
-              {e.discount > 0 && " • " + e.discount + "% OFF"}
+              {campaignText(e) && " • " + campaignText(e)}
             </p>
           ) : (
             <p>Brechó online de peças novas e garimpos Y2K.</p>
@@ -1546,7 +1629,7 @@ function Store() {
               <a key={e.id} className="campaignCard" href={"/evento/" + e.id}>
                 <div className="campaignMeta">
                   {e.type} · {future ? "Em breve" : "No ar"}
-                  {e.discount > 0 && " · " + e.discount + "% OFF"}
+                  {campaignText(e) && " · " + campaignText(e)}
                 </div>
                 <h3>{e.name}</h3>
                 {future && <span>{date(e.start)} (Brasília)</span>}
@@ -1610,7 +1693,7 @@ function Store() {
           {event && (
             <div className="event">
               {event.type} • {date(event.start)} (Brasília){" "}
-              {event.discount > 0 && " • " + event.discount + "% OFF"}
+              {campaignText(event) && " • " + campaignText(event)}
               {event.description && <p>{event.description}</p>}
               <div className="campaignTime">
                 <Clock /> <When e={event} now={now} />
@@ -1660,7 +1743,7 @@ function Store() {
                           src={thumb(p.photos[0])}
                         />
                         {!p.reserved && p.discount > 0 && (
-                          <small>−{p.discount}%</small>
+                          <small>−{discountText(p.discount, p.unit)}</small>
                         )}
                       </div>
                       <div className="title">
@@ -1856,6 +1939,13 @@ function Editor({ kind, item, s, save, back, busy }) {
   const [ids, select] = state(
     s.products.filter((p) => p.event === d.id).map((p) => p.id),
   );
+  const [offers, setOffers] = state(() =>
+    Object.fromEntries(
+      s.products
+        .filter((p) => p.event === item.id && p.campaignOffer)
+        .map((p) => [p.id, p.campaignOffer]),
+    ),
+  );
   const put = (key, v) => set((prev) => ({ ...prev, [key]: v }));
   const field = (key, title, type = "text", opts = {}) => {
     const time = type === "datetime-local";
@@ -1901,9 +1991,23 @@ function Editor({ kind, item, s, save, back, busy }) {
   function submit(remove = false) {
     if (
       remove &&
-      !confirm("Excluir “" + d.name + "”? Esta ação não pode ser desfeita.")
+      !confirm(
+        product
+          ? "Excluir a peça “" +
+              d.name +
+              "” do catálogo? " +
+              (item.sold
+                ? "A venda e a entrega também serão excluídas. Para cancelar só a entrega, use Entregas. "
+                : "") +
+              "Esta ação não pode ser desfeita."
+          : "Excluir a campanha “" +
+              d.name +
+              "”? As peças continuarão no catálogo.",
+      )
     )
       return;
+    if (!remove && invalidDiscount)
+      return notice("Revise os descontos das peças.");
     if (!remove && emptyCampaign)
       return notice("Selecione pelo menos uma peça.");
     if (!product && !event) return save({ ...s, ...d });
@@ -1933,21 +2037,45 @@ function Editor({ kind, item, s, save, back, busy }) {
         return notice("O fim precisa ser depois do início.");
       const products = s.products.map((p) =>
         !remove && ids.includes(p.id)
-          ? { ...p, event: d.id }
+          ? {
+              ...p,
+              event: d.id,
+              campaignOffer: d.perItem ? offers[p.id] : undefined,
+            }
           : p.event === d.id
-            ? { ...p, event: "" }
+            ? { ...p, event: "", campaignOffer: undefined }
             : p,
       );
       save({ ...s, events: list, products });
     }
   }
   const eligible = event ? s.products.filter((p) => !p.demo && !p.sold) : [];
-  const selected = eligible.filter((p) => ids.includes(p.id));
+  const selected = eligible
+    .filter((p) => ids.includes(p.id))
+    .map((p) => ({ ...p, campaignOffer: offers[p.id] }));
+  const previewEvent = event && {
+    ...d,
+    highlights: campaignHighlights(d, selected),
+  };
   const emptyCampaign = event && !selected.length;
   const current = product && display(d, s.events);
   const campaign = s.events.find(
     (e) => e.id === d.event && phase(e) !== "Encerrado",
   );
+  const invalidDiscount = event
+    ? selected.some(
+        (p) => !validOffer(campaignOffer(d, p), p.price, d.type === "Promoção"),
+      )
+    : product &&
+      d.price &&
+      (!validOffer(d.offer, d.price) ||
+        (campaign &&
+          !d.sold &&
+          !validOffer(
+            campaignOffer(campaign, d),
+            d.price,
+            campaign.type === "Promoção",
+          )));
   return (
     <form
       onSubmit={(e) => {
@@ -1960,6 +2088,15 @@ function Editor({ kind, item, s, save, back, busy }) {
         onClick={() => {
           if (
             (JSON.stringify(d) === JSON.stringify(item) &&
+              (!event ||
+                !d.perItem ||
+                selected.every(
+                  (p) =>
+                    JSON.stringify(p.campaignOffer) ===
+                    JSON.stringify(
+                      s.products.find((x) => x.id === p.id)?.campaignOffer,
+                    ),
+                )) &&
               JSON.stringify(ids) ===
                 JSON.stringify(
                   s.products.filter((p) => p.event === d.id).map((p) => p.id),
@@ -2046,12 +2183,59 @@ function Editor({ kind, item, s, save, back, busy }) {
           <Picker
             title="Campanha"
             value={d.event || ""}
-            onPick={(v) => put("event", v)}
+            onPick={(v) =>
+              set({
+                ...d,
+                event: v,
+                campaignOffer:
+                  v === item.event ? item.campaignOffer : undefined,
+              })
+            }
             options={[
               ["", "Sem campanha"],
               ...s.events.map((e) => [e.id, e.name + " • " + phase(e)]),
             ]}
           />
+          {!d.sold && (
+            <section className="offerPanel">
+              <Discount
+                label="Desconto da peça"
+                price={d.price}
+                offer={d.offer}
+                change={(v) => put("offer", v)}
+              />
+              {campaign?.perItem && (
+                <Discount
+                  label="Desconto na campanha"
+                  price={d.price}
+                  offer={d.campaignOffer}
+                  required={campaign.type === "Promoção"}
+                  change={(v) => put("campaignOffer", v)}
+                />
+              )}
+              {campaign &&
+                !campaign.perItem &&
+                !!d.price &&
+                !validOffer(campaignOffer(campaign), d.price) && (
+                  <p role="alert">
+                    O desconto da campanha precisa ser menor que o preço da
+                    peça. Revise o preço ou a campanha.
+                  </p>
+                )}
+              {campaign && !!d.price && !invalidDiscount && (
+                <p>
+                  A campanha aplica o maior desconto, sem acumular.{" "}
+                  {phase(campaign) === "Em breve"
+                    ? "Preço na abertura"
+                    : "Preço na campanha"}{" "}
+                  • {money(priceFor(d, campaign).final)}
+                </p>
+              )}
+              {!!d.price && !invalidDiscount && (
+                <b>Preço atual · {money(current.final)}</b>
+              )}
+            </section>
+          )}
           <h3>Anúncios da peça</h3>
           <Links links={d.links} set={(l) => put("links", l)} />
           <h3>Disponibilidade</h3>
@@ -2133,7 +2317,9 @@ function Editor({ kind, item, s, save, back, busy }) {
             <button
               type="button"
               className="pill"
-              disabled={!d.name || !d.photos.length || !d.price}
+              disabled={
+                !!invalidDiscount || !d.name || !d.photos.length || !d.price
+              }
               onClick={() => design(true)}
             >
               <Camera /> Criar story
@@ -2141,7 +2327,7 @@ function Editor({ kind, item, s, save, back, busy }) {
             <button
               type="button"
               className="pill"
-              disabled={!d.name || !d.price}
+              disabled={!!invalidDiscount || !d.name || !d.price}
               onClick={() => caption(true)}
             >
               <Copy /> Legenda do post
@@ -2165,14 +2351,53 @@ function Editor({ kind, item, s, save, back, busy }) {
           {field("end", "Fim opcional (Brasília)", "datetime-local", {
             required: false,
           })}
-          {field("discount", "Desconto (%)", "number", {
-            min: d.type === "Promoção" ? 1 : 0,
-            max: 99,
-          })}
+          <section className="offerPanel">
+            <h3>Desconto da campanha</h3>
+            <div className="segments">
+              {["Todas as peças", "Por peça"].map((label, i) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={!!d.perItem === !!i}
+                  onClick={() =>
+                    set({ ...d, perItem: !!i, discount: d.discount ?? 0 })
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!d.perItem && (
+              <Discount
+                label="Desconto"
+                offer={campaignOffer(d)}
+                change={(o) =>
+                  set({ ...d, unit: o.unit, discount: o.value ?? 0 })
+                }
+                required={d.type === "Promoção"}
+                price={
+                  selected.length
+                    ? Math.min(...selected.map((p) => p.price))
+                    : undefined
+                }
+              />
+            )}
+            <p>
+              {d.perItem
+                ? "Defina o desconto de cada peça selecionada abaixo. "
+                : ""}
+              Se a peça já tiver desconto, vale o maior dos dois.
+            </p>
+            {!invalidDiscount && campaignText(previewEvent) && (
+              <b>Na divulgação · {campaignText(previewEvent)}</b>
+            )}
+          </section>
           <button
             type="button"
             className="pill"
-            disabled={emptyCampaign || !d.start || !d.name.trim()}
+            disabled={
+              invalidDiscount || emptyCampaign || !d.start || !d.name.trim()
+            }
             onClick={() => design(true)}
           >
             <Camera /> Criar story da campanha
@@ -2184,23 +2409,47 @@ function Editor({ kind, item, s, save, back, busy }) {
             para esta campanha.
           </p>
           {eligible.map((p) => (
-            <label className="check" key={p.id}>
-              <input
-                type="checkbox"
-                checked={ids.includes(p.id)}
-                onChange={(e) =>
-                  select(
-                    e.target.checked
-                      ? [...ids, p.id]
-                      : ids.filter((x) => x !== p.id),
-                  )
-                }
-              />
-              {p.name}{" "}
-              {p.event &&
-                p.event !== d.id &&
-                " • " + s.events.find((x) => x.id === p.event)?.name}
-            </label>
+            <div className="campaignPiece" key={p.id}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={ids.includes(p.id)}
+                  onChange={(e) =>
+                    select(
+                      e.target.checked
+                        ? [...ids, p.id]
+                        : ids.filter((x) => x !== p.id),
+                    )
+                  }
+                />
+                {p.name}{" "}
+                {p.event &&
+                  p.event !== d.id &&
+                  " • " + s.events.find((x) => x.id === p.event)?.name}
+              </label>
+              {ids.includes(p.id) && (
+                <div className="pieceOffer">
+                  {d.perItem && (
+                    <Discount
+                      label={"Desconto de " + p.name}
+                      price={p.price}
+                      offer={offers[p.id]}
+                      change={(o) => setOffers({ ...offers, [p.id]: o })}
+                      required={d.type === "Promoção"}
+                    />
+                  )}
+                  <span>
+                    {money(p.price)} →{" "}
+                    <b>
+                      {money(
+                        priceFor({ ...p, campaignOffer: offers[p.id] }, d)
+                          .final,
+                      )}
+                    </b>
+                  </span>
+                </div>
+              )}
+            </div>
           ))}
         </>
       )}
@@ -2287,7 +2536,7 @@ function Editor({ kind, item, s, save, back, busy }) {
                   photos: [...new Set(selected.flatMap((p) => p.photos))],
                 }
           }
-          e={product ? campaign : d}
+          e={product ? campaign : previewEvent}
           close={() => design(false)}
         />
       )}
@@ -2295,7 +2544,7 @@ function Editor({ kind, item, s, save, back, busy }) {
       <div className="row savebar">
         <button
           className="primary"
-          disabled={busy || uploading || emptyCampaign}
+          disabled={busy || uploading || emptyCampaign || !!invalidDiscount}
         >
           {busy ? "Salvando…" : "Salvar"}
         </button>
@@ -2305,7 +2554,7 @@ function Editor({ kind, item, s, save, back, busy }) {
             disabled={busy || uploading}
             onClick={() => submit(true)}
           >
-            <Trash2 /> Excluir
+            <Trash2 /> {product ? "Excluir peça" : "Excluir campanha"}
           </button>
         )}
       </div>
@@ -2448,8 +2697,26 @@ function Alerts() {
   );
 }
 
-function Deliveries({ real, edit, complete, busy }) {
-  const [done, filter] = state(false);
+function Deliveries({ real, update, busy }) {
+  const [status, filter] = state("Pendentes");
+  const [editing, edit] = state(null);
+  const [undo, remember] = state(null);
+  async function saveDelivery(p, delivery, message) {
+    if (await update(p.id, delivery)) {
+      edit(null);
+      remember(message ? { item: p, message } : null);
+    }
+  }
+  function cancelDelivery(p) {
+    if (
+      confirm(
+        "Cancelar a entrega de “" +
+          p.name +
+          "”? A peça continua vendida e o valor fica no financeiro. O endereço e os lembretes serão removidos.",
+      )
+    )
+      saveDelivery(p, undefined, "Entrega cancelada");
+  }
   const [now, tick] = state(Date.now);
   effect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000);
@@ -2458,28 +2725,78 @@ function Deliveries({ real, edit, complete, busy }) {
   const items = real
     .filter((p) => p.sold && p.delivery)
     .sort((a, b) => a.delivery.at - b.delivery.at);
-  const pending = items.filter((p) => !p.delivery.done);
-  const list = done ? items.filter((p) => p.delivery.done).reverse() : pending;
+  const groups = {
+    Pendentes: items.filter((p) => !p.delivery.done),
+    Concluídas: items.filter((p) => p.delivery.done).reverse(),
+  };
+  const list = groups[status];
+  const pending = status === "Pendentes";
+
+  if (editing) {
+    const { item, draft } = editing;
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveDelivery(item, draft, "Entrega atualizada");
+        }}
+      >
+        <button type="button" onClick={() => edit(null)}>
+          <ArrowLeft /> Voltar sem salvar
+        </button>
+        <h3>Editar entrega</h3>
+        <p>{item.name}</p>
+        <DeliveryForm
+          delivery={draft}
+          update={(draft) => edit({ item, draft })}
+        />
+        <button disabled={busy} className="primary">
+          Salvar entrega
+        </button>
+        <button
+          type="button"
+          className="pill"
+          disabled={busy}
+          onClick={() => cancelDelivery(item)}
+        >
+          Cancelar entrega
+        </button>
+      </form>
+    );
+  }
   return (
     <div className="agenda">
       <Alerts />
+      {undo && (
+        <div role="status" className="undoDelivery">
+          <span>
+            {undo.message} · {undo.item.name}
+          </span>
+          <button
+            className="pill"
+            disabled={busy}
+            onClick={() => saveDelivery(undo.item, undo.item.delivery)}
+          >
+            Desfazer
+          </button>
+        </div>
+      )}
       <div className="segments">
-        {["Pendentes", "Concluídas"].map((label, i) => (
+        {Object.entries(groups).map(([label, items]) => (
           <button
             key={label}
-            aria-pressed={done === !!i}
-            className={done === !!i ? "active" : ""}
-            onClick={() => filter(!!i)}
+            aria-pressed={status === label}
+            onClick={() => filter(label)}
           >
-            {label} · {i ? items.length - pending.length : pending.length}
+            {label} · {items.length}
           </button>
         ))}
       </div>
       {!list.length && (
         <p>
-          {done
-            ? "As entregas concluídas aparecem aqui."
-            : "Tudo em dia! Ao marcar uma peça como vendida, agende a entrega."}
+          {pending
+            ? "Tudo em dia! Ao marcar uma peça como vendida, agende a entrega."
+            : "As entregas concluídas aparecem aqui."}
         </p>
       )}
       {list.map((p) => {
@@ -2496,7 +2813,7 @@ function Deliveries({ real, edit, complete, busy }) {
           <article key={p.id}>
             <header>
               <b>
-                {!done && d.at < now ? "Em atraso · " : ""}
+                {pending && d.at < now ? "Em atraso · " : ""}
                 {when} às {localDate(d.at).slice(11)}
               </b>
               <small>{post ? "Correios" : "Presencial"}</small>
@@ -2510,30 +2827,55 @@ function Deliveries({ real, edit, complete, busy }) {
               </div>
             </div>
             <div className="actions">
-              <button onClick={() => edit(p)}>Editar</button>
-              {post ? (
-                <button onClick={() => copy(d.address)}>
-                  <Copy /> Copiar endereço
-                </button>
-              ) : (
-                <a
-                  href={
-                    "https://www.google.com/maps/dir/?api=1&destination=" +
-                    encodeURIComponent(d.address)
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MapPin /> Ver rota
-                </a>
+              {pending && (
+                <>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      edit({ item: p, draft: d });
+                      scrollTo(0, 0);
+                    }}
+                  >
+                    Editar entrega
+                  </button>
+                  <button disabled={busy} onClick={() => cancelDelivery(p)}>
+                    Cancelar entrega
+                  </button>
+                  {post ? (
+                    <button onClick={() => copy(d.address)}>
+                      <Copy /> Copiar endereço
+                    </button>
+                  ) : (
+                    <a
+                      href={
+                        "https://www.google.com/maps/dir/?api=1&destination=" +
+                        encodeURIComponent(d.address)
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <MapPin /> Ver rota
+                    </a>
+                  )}
+                </>
               )}
               <button
                 className="pill"
                 disabled={busy}
-                onClick={() => complete(p)}
+                onClick={() =>
+                  saveDelivery(
+                    p,
+                    { ...d, done: pending },
+                    pending
+                      ? post
+                        ? "Postagem concluída"
+                        : "Entrega concluída"
+                      : "Entrega restaurada",
+                  )
+                }
               >
-                {done
-                  ? "Reabrir"
+                {!pending
+                  ? "Desfazer conclusão"
                   : post
                     ? "Marcar como postada"
                     : "Marcar como entregue"}
@@ -2592,6 +2934,7 @@ function Admin() {
         scrollTo(0, 0);
       }
       if (path === "login" && !localStorage.opened) show(true);
+      return true;
     } catch (e) {
       notice(e.message);
     } finally {
@@ -2707,20 +3050,11 @@ function Admin() {
                     <Deliveries
                       real={real}
                       busy={busy}
-                      edit={start}
-                      complete={(item) =>
+                      update={(id, delivery) =>
                         run("save", {
                           ...s,
                           products: s.products.map((p) =>
-                            p.id === item.id
-                              ? {
-                                  ...p,
-                                  delivery: {
-                                    ...p.delivery,
-                                    done: !p.delivery.done,
-                                  },
-                                }
-                              : p,
+                            p.id === id ? { ...p, delivery } : p,
                           ),
                         })
                       }

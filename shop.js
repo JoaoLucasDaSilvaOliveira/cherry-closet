@@ -1,3 +1,9 @@
+import {
+  campaignOffer,
+  campaignHighlights,
+  priceFor,
+  validOffer,
+} from "./pricing.js";
 import { pieces } from "./instagram.js";
 export const categories = [
   "Blusas",
@@ -32,13 +38,12 @@ export function phase(e, now = Date.now()) {
 export function display(p, events, now = Date.now()) {
   const event = events.find((e) => e.id === p.event);
   const state = event && phase(event, now);
-  const discount = state === "No ar" && !p.sold ? event.discount : 0;
+
   return {
     ...p,
     event: state === "No ar" ? p.event : null,
     hidden: state === "Em breve" && event.type === "Drop",
-    discount,
-    final: Math.round(p.price * (100 - discount)) / 100,
+    ...priceFor(p, state === "No ar" ? event : null),
   };
 }
 export function catalog(s, now = Date.now()) {
@@ -48,19 +53,37 @@ export function catalog(s, now = Date.now()) {
     version: s.version,
     about: s.about,
     links: s.links,
-    events: s.events.filter((e) => phase(e, now) !== "Encerrado"),
+    events: s.events
+      .filter((e) => phase(e, now) !== "Encerrado")
+      .map((e) => ({
+        ...e,
+        highlights: campaignHighlights(
+          e,
+          s.products.filter((p) => p.event === e.id),
+        ),
+      })),
     products: s.products
       .filter((p) => !p.demo || s.demo)
       .map((p) => display(p, s.events, now))
       .filter((p) => !p.hidden)
-      .map(({ cost, received, channel, delivery, ...p }) => ({
-        ...p,
-        links: p.sold
-          ? []
-          : p.reserved
-            ? p.links.filter((l) => l.label === "Instagram")
-            : p.links,
-      })),
+      .map(
+        ({
+          cost,
+          received,
+          channel,
+          delivery,
+          offer,
+          campaignOffer,
+          ...p
+        }) => ({
+          ...p,
+          links: p.sold
+            ? []
+            : p.reserved
+              ? p.links.filter((l) => l.label === "Instagram")
+              : p.links,
+        }),
+      ),
   };
 }
 export function validate(s) {
@@ -108,12 +131,17 @@ export function validate(s) {
       ["Drop", "Promoção"].includes(e.type) &&
         Number.isFinite(e.start) &&
         (!e.end || e.end > e.start) &&
-        Number.isInteger(e.discount) &&
-        e.discount >= 0 &&
-        e.discount < 100 &&
-        (e.type === "Drop" || e.discount > 0),
+        (e.perItem === undefined || typeof e.perItem === "boolean") &&
+        (e.perItem ||
+          validOffer(campaignOffer(e), undefined, e.type === "Promoção")),
     );
   for (const p of s.products) {
+    const event = s.events.find((e) => e.id === p.event);
+    check(validOffer(p.offer, p.price));
+    if (event && !p.sold && !p.demo)
+      check(
+        validOffer(campaignOffer(event, p), p.price, event.type === "Promoção"),
+      );
     check(
       str(p.size) &&
         str(p.color) &&
