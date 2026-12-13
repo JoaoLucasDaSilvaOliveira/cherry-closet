@@ -1089,7 +1089,7 @@ function Hero({ e, now, covers }) {
           )}
           <div className="heroLinks">
             <a className="primary" href={e ? "/drops" : "#closet"}>
-              {e ? "Ver " + e.type.toLowerCase() : "Explorar garimpos"}
+              {e ? "Ver drops e promos" : "Explorar garimpos"}
               {e ? <ArrowUpRight /> : <ArrowDown />}
             </a>
             <a href="/descobrir" className="quick">
@@ -1423,11 +1423,7 @@ function Store() {
       </>
     );
   const event =
-      route === "drops"
-        ? s.events[0]
-        : route === "evento"
-          ? s.events.find((e) => e.id === id)
-          : undefined,
+      route === "evento" ? s.events.find((e) => e.id === id) : undefined,
     waiting = event && event.start > now,
     showCollection = !campaigns || (event && !waiting),
     fav = route === "favoritos",
@@ -1479,21 +1475,50 @@ function Store() {
           p={s.products.find((p) => p.id === id)}
           {...{ s, favs, toggle }}
         />
+      ) : route === "drops" ? (
+        <main className="wrap narrow campaignList">
+          <h2>Drops e promos</h2>
+          {s.events.map((e) => {
+            const future = e.start > now;
+            const label = e.type === "Drop" ? "do drop" : "da promoção";
+            const hasStock = s.products.some(
+              (p) => p.event === e.id && !p.sold,
+            );
+            return (
+              <a key={e.id} className="campaignCard" href={"/evento/" + e.id}>
+                <div className="campaignMeta">
+                  {e.type} · {future ? "Em breve" : "No ar"}
+                  {e.discount > 0 && " · " + e.discount + "% OFF"}
+                </div>
+                <h3>{e.name}</h3>
+                {future && <span>{date(e.start)} (Brasília)</span>}
+                {(future || e.end > now) && (
+                  <div className="campaignTime">
+                    <Clock />
+                    <When e={e} now={now} />
+                  </div>
+                )}
+                <span className="campaignLink">
+                  {future || !hasStock ? "Ver detalhes " : "Ver peças "}
+                  {label}
+                  <ChevronRight />
+                </span>
+              </a>
+            );
+          })}
+          {!s.events.length && (
+            <p>Nenhum drop ou promoção agendado no momento.</p>
+          )}
+          <a className="closetReturn" href="/#closet">
+            <ArrowLeft /> Ver todas as peças do closet
+          </a>
+        </main>
       ) : (
         <main id="closet" className="wrap collection">
-          {campaigns && s.events.length > 1 && (
-            <nav aria-label="Escolher campanha" className="campaignChoices">
-              {s.events.map((e) => (
-                <a
-                  key={e.id}
-                  className="pill"
-                  aria-current={event?.id === e.id ? "page" : undefined}
-                  href={"/evento/" + e.id}
-                >
-                  {e.name} · {phase(e, now)}
-                </a>
-              ))}
-            </nav>
+          {campaigns && (
+            <a className="closetReturn" href="/drops">
+              <ArrowLeft /> Voltar para drops e promos
+            </a>
           )}
           <div className="heading">
             <h2>
@@ -1543,20 +1568,7 @@ function Store() {
             </div>
           )}
           {campaigns && !event && (
-            <div className="event">
-              {route === "evento"
-                ? "Esta campanha não está mais disponível."
-                : "Nenhum drop ou promoção agendado no momento."}{" "}
-              {s.events.length ? (
-                <a href="/drops">
-                  <u>Ver campanhas disponíveis</u>
-                </a>
-              ) : (
-                <a href={insta}>
-                  <u>Acompanhar novidades no Instagram</u>
-                </a>
-              )}
-            </div>
+            <p>Esta campanha não está mais disponível.</p>
           )}
           {showCollection && (
             <>
