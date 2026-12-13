@@ -192,3 +192,27 @@ test("cancelar e restaurar afeta lembretes sem remover venda", () => {
   checkDeliveries({ products: [sold] }, { products: [cancelled] });
   assert.ok(reminders([sold], 1).length > 0);
 });
+test("adiar mantém a venda e só reagendar reativa os lembretes", () => {
+  const at = Date.parse("2028-04-12T18:00Z");
+  const item = {
+    ...p,
+    sold: true,
+    received: 45,
+    delivery: { customer: "Bia", address: "Rua A", method: "post", at },
+  };
+  const postponed = { ...item, delivery: { ...item.delivery, at: null } };
+  const state = (product) => ({ products: [product] });
+  checkDeliveries(state(postponed), state(item));
+  assert.equal(salesReport([postponed]).received, 45);
+  assert.deepEqual(reminders([postponed], at - 7200000), []);
+  const resumed = {
+    ...postponed,
+    delivery: { ...postponed.delivery, at: at + 86400000 },
+  };
+  checkDeliveries(state(resumed), state(postponed));
+  assert.deepEqual(
+    reminders([resumed], at).map((job) => job.at),
+    [at + 86400000, at + 86400000],
+  );
+  assert.throws(() => checkDeliveries(state(postponed), state(p)));
+});

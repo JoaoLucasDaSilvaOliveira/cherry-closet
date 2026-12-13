@@ -8,12 +8,12 @@ export function checkDeliveries(next, previous) {
     const prior = old.get(product.id);
     const d = product.delivery;
     if (!d && (product.demo || prior?.sold)) continue;
+    const postponed = d?.at === null && prior?.sold && !d.done;
     if (
       !d ||
       !["home", "post"].includes(d.method) ||
-      !Number.isSafeInteger(d.at) ||
-      d.at < 1 ||
-      d.at >= 253402300800000 ||
+      (!postponed &&
+        (!Number.isSafeInteger(d.at) || d.at < 1 || d.at >= 253402300800000)) ||
       (d.done !== undefined && typeof d.done !== "boolean")
     )
       throw Error("Entrega inválida");
@@ -32,7 +32,7 @@ const hour = 3600000;
 export function reminders(products, now) {
   const jobs = [];
   for (const { id, sold, delivery: d } of products) {
-    if (!sold || !d || d.done || d.at <= now) continue;
+    if (!sold || !d || d.done || d.at === null || d.at <= now) continue;
     const midnight =
       Math.floor((d.at - 3 * hour) / (24 * hour)) * 24 * hour + 3 * hour;
     const before = d.at - hour;

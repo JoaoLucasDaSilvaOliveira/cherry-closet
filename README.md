@@ -47,3 +47,9 @@ Na ficha de uma peça, informe o desconto e escolha % ou R$. Deixe o campo vazio
 Em Campanhas, escolha Todas as peças para aplicar um desconto geral ou Por peça para definir cada valor abaixo da peça selecionada. Promoções exigem desconto em cada peça. Em drops, ele é opcional.
 
 A loja aplica a oferta que mais reduz o preço. Ao fim da campanha, volta a valer o desconto da ficha. A divulgação mostra o maior desconto efetivo por unidade entre as peças participantes ainda à venda.
+
+### Reagendar ou adiar
+
+Em Entregas → Pendentes, use Editar entrega para trocar a data e o horário. Se ainda não tiver outra data, toque em Adiar entrega. A peça fica em A combinar, com os dados da cliente salvos e os lembretes pausados. Toque em Retomar entrega, escolha a nova data e salve para reativá-los.
+
+Se a entrega já foi cancelada, use Agendar entrega de uma venda anterior. Escolha a peça e informe novamente os dados da cliente. Essas ações preservam a venda no financeiro.

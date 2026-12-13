@@ -2326,6 +2326,7 @@ function Editor({ kind, item, s, save, back, busy }) {
           {d.sold &&
             (d.delivery || !item.sold ? (
               <DeliveryForm
+                optionalDate={item.delivery?.at === null}
                 delivery={d.delivery}
                 update={(value) => put("delivery", value)}
               />
@@ -2592,7 +2593,7 @@ function Editor({ kind, item, s, save, back, busy }) {
     </form>
   );
 }
-function DeliveryForm({ delivery, update }) {
+function DeliveryForm({ delivery, update, optionalDate = false }) {
   const d = delivery || { method: "home" };
   const post = d.method === "post";
   return (
@@ -2639,11 +2640,16 @@ function DeliveryForm({ delivery, update }) {
         {post ? "Postagem nos Correios" : "Entrega na casa da cliente"}{" "}
         (Brasília)
         <input
-          required
+          required={!optionalDate}
           type="datetime-local"
           value={localDate(d.at)}
           onChange={(e) => update({ ...d, at: parseDate(e.target.value) })}
         />
+        {optionalDate && !d.at && (
+          <span className="hint">
+            Data a combinar. Os lembretes estão pausados.
+          </span>
+        )}
       </label>
     </section>
   );
@@ -2738,6 +2744,21 @@ function Deliveries({ real, update, busy }) {
       remember(message ? { item: p, message } : null);
     }
   }
+  function startEditing(item) {
+    edit({ item, draft: item.delivery || { method: "home" } });
+    scrollTo(0, 0);
+  }
+  function postpone(item) {
+    if (
+      confirm(
+        "Adiar a entrega de “" +
+          item.name +
+          "”? Os dados da cliente ficam salvos. Os lembretes voltam quando você definir outra data.",
+      )
+    ) {
+      saveDelivery(item, { ...item.delivery, at: null }, "Entrega adiada");
+    }
+  }
   function cancelDelivery(p) {
     if (
       confirm(
@@ -2753,6 +2774,7 @@ function Deliveries({ real, update, busy }) {
     const timer = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
+  const unscheduled = real.filter((p) => p.sold && !p.delivery);
   const items = real
     .filter((p) => p.sold && p.delivery)
     .sort((a, b) => a.delivery.at - b.delivery.at);
@@ -2765,17 +2787,28 @@ function Deliveries({ real, update, busy }) {
 
   if (editing) {
     const { item, draft } = editing;
+    const action = !item.delivery
+      ? "Agendar entrega"
+      : item.delivery.at === null
+        ? "Retomar entrega"
+        : "Editar entrega";
     return (
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          saveDelivery(item, draft, "Entrega atualizada");
+          saveDelivery(
+            item,
+            draft,
+            item.delivery?.at === draft.at
+              ? "Entrega atualizada"
+              : "Entrega agendada",
+          );
         }}
       >
         <button type="button" onClick={() => edit(null)}>
           <ArrowLeft /> Voltar sem salvar
         </button>
-        <h3>Editar entrega</h3>
+        <h3>{action}</h3>
         <p>{item.name}</p>
         <DeliveryForm
           delivery={draft}
@@ -2784,14 +2817,16 @@ function Deliveries({ real, update, busy }) {
         <button disabled={busy} className="primary">
           Salvar entrega
         </button>
-        <button
-          type="button"
-          className="pill"
-          disabled={busy}
-          onClick={() => cancelDelivery(item)}
-        >
-          Cancelar entrega
-        </button>
+        {item.delivery && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => cancelDelivery(item)}
+          >
+            Cancelar entrega
+          </button>
+        )}
       </form>
     );
   }
@@ -2844,8 +2879,14 @@ function Deliveries({ real, update, busy }) {
           <article key={p.id}>
             <header>
               <b>
-                {pending && d.at < now ? "Em atraso · " : ""}
-                {when} às {localDate(d.at).slice(11)}
+                {d.at === null ? (
+                  "A combinar"
+                ) : (
+                  <>
+                    {pending && d.at < now ? "Em atraso · " : ""}
+                    {when} às {localDate(d.at).slice(11)}
+                  </>
+                )}
               </b>
               <small>{post ? "Correios" : "Presencial"}</small>
             </header>
@@ -2860,15 +2901,16 @@ function Deliveries({ real, update, busy }) {
             <div className="actions">
               {pending && (
                 <>
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      edit({ item: p, draft: d });
-                      scrollTo(0, 0);
-                    }}
-                  >
-                    Editar entrega
-                  </button>
+                  {d.at !== null && (
+                    <>
+                      <button disabled={busy} onClick={() => startEditing(p)}>
+                        Editar entrega
+                      </button>
+                      <button disabled={busy} onClick={() => postpone(p)}>
+                        Adiar entrega
+                      </button>
+                    </>
+                  )}
                   <button disabled={busy} onClick={() => cancelDelivery(p)}>
                     Cancelar entrega
                   </button>
@@ -2890,31 +2932,60 @@ function Deliveries({ real, update, busy }) {
                   )}
                 </>
               )}
-              <button
-                className="pill"
-                disabled={busy}
-                onClick={() =>
-                  saveDelivery(
-                    p,
-                    { ...d, done: pending },
-                    pending
-                      ? post
-                        ? "Postagem concluída"
-                        : "Entrega concluída"
-                      : "Entrega restaurada",
-                  )
-                }
-              >
-                {!pending
-                  ? "Desfazer conclusão"
-                  : post
-                    ? "Marcar como postada"
-                    : "Marcar como entregue"}
-              </button>
+              {d.at === null ? (
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => startEditing(p)}
+                >
+                  <CalendarDays /> Retomar entrega
+                </button>
+              ) : (
+                <button
+                  className="pill"
+                  disabled={busy}
+                  onClick={() =>
+                    saveDelivery(
+                      p,
+                      { ...d, done: pending },
+                      pending
+                        ? post
+                          ? "Postagem concluída"
+                          : "Entrega concluída"
+                        : "Entrega restaurada",
+                    )
+                  }
+                >
+                  {!pending
+                    ? "Desfazer conclusão"
+                    : post
+                      ? "Marcar como postada"
+                      : "Marcar como entregue"}
+                </button>
+              )}
             </div>
           </article>
         );
       })}
+      {pending && unscheduled.length > 0 && (
+        <details className="unscheduled">
+          <summary>Agendar entrega de uma venda anterior</summary>
+          {unscheduled.map((item) => (
+            <button
+              disabled={busy}
+              key={item.id}
+              onClick={() => startEditing(item)}
+            >
+              <img src={thumb(item.photos[0])} alt="" />
+              <span>
+                {item.name}
+                {item.soldAt && <small>{date(item.soldAt)}</small>}
+              </span>
+              <CalendarDays />
+            </button>
+          ))}
+        </details>
+      )}
     </div>
   );
 }

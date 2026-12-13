@@ -193,11 +193,29 @@ try {
   );
   if (process.env.AGENDA_SCREEN)
     await p.screenshot({ path: process.env.AGENDA_SCREEN });
+  p.once("dialog", (d) => d.accept());
+  await click("Adiar entrega");
+  await p.getByText("A combinar", { exact: true }).waitFor();
+  await p.reload();
+  await click("Entregas");
+  await click("Retomar entrega");
+  assert.equal(await p.getByLabel("Nome da cliente").inputValue(), "Ana Teste");
+  assert.equal(await p.getByLabel("Entrega na casa").inputValue(), "");
+  await fill("Entrega na casa", "2028-04-19T17:30");
+  await click("Salvar entrega");
+  await p.getByText("19/04/2028 às 17:30").waitFor();
   await click("Editar entrega");
   assert.equal(await p.getByText("Excluir peça").count(), 0);
   p.once("dialog", (d) => d.accept());
   await click("Cancelar entrega");
   await p.locator(".undoDelivery").waitFor();
+  await click("Agendar entrega de uma venda anterior");
+  await p
+    .locator(".unscheduled button")
+    .filter({ hasText: "Saia de teste" })
+    .click();
+  assert.equal(await p.getByLabel("Nome da cliente").inputValue(), "");
+  await click("Voltar sem salvar");
   await click("Desfazer");
   await p.locator(".parcel").waitFor();
   await click("Marcar como entregue");
