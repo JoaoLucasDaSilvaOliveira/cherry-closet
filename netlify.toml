@@ -1,0 +1,38 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["sharp"]
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200
+[[redirects]]
+  from = "/peca/:id"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/evento/:id"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/favoritos"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/vendidas"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/bio"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/drops"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/descobrir"
+  to = "/index.html"
+  status = 200

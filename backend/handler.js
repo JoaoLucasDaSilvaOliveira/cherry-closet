@@ -1,0 +1,153 @@
+import {
+  createHash,
+  randomUUID,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
+import sharp from "sharp";
+import { catalog, validate, recordSales } from "../shop.js";
+import { connect } from "./neon.js";
+
+const digest = (value) => createHash("sha256").update(value).digest();
+const hash = (value) => digest(value).toString("hex");
+const json = (data, status = 200, headers = {}) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "no-store", ...headers },
+  });
+export async function handle(
+  req,
+  ip,
+  store,
+  password = process.env.ADMIN_PASSWORD,
+) {
+  try {
+    const db = store || connect();
+    const url = new URL(req.url),
+      path = url.pathname;
+    if (path === "/api/photo" || path.startsWith("/uploads/")) {
+      const key =
+        path === "/api/photo"
+          ? "/uploads/" + url.searchParams.get("file")
+          : path;
+      if (!/^\/uploads\/[a-f0-9-]+\.webp$/.test(key)) return json({}, 404);
+      const photo = await db.get(key);
+      return photo
+        ? new Response(photo, {
+            headers: {
+              "Content-Type": "image/webp",
+              "Cache-Control": "public,max-age=86400,immutable",
+            },
+          })
+        : json({}, 404);
+    }
+    if (path === "/api/shop")
+      return json({ ...catalog(await db.read()), now: Date.now() });
+    const token = req.headers
+      .get("cookie")
+      ?.match(/(?:^|; )cherry=([a-f0-9]{64})/)?.[1];
+    const key = token && password ? hash(token + password) : null;
+    if (path === "/api/search") {
+      const admin =
+        url.searchParams.get("scope") === "admin" &&
+        key &&
+        (await db.valid(key));
+      return json(await db.search(url.searchParams.get("q") || "", !!admin));
+    }
+    if (!password)
+      return json({ error: "Configure ADMIN_PASSWORD no servidor." }, 503);
+    if (
+      ![
+        "/api/admin",
+        "/api/save",
+        "/api/logout",
+        "/api/login",
+        "/api/upload",
+      ].includes(path)
+    )
+      return json({}, 404);
+    if (path !== "/api/login" && (!key || !(await db.valid(key))))
+      return json({ error: "Entre novamente." }, 401);
+    if (path === "/api/admin" && req.method === "GET")
+      return json(await db.read());
+    const origin = req.headers.get("origin");
+    if (
+      req.method !== "POST" ||
+      req.headers.get("x-cherry") !== "1" ||
+      (origin && new URL(origin).host !== (req.headers.get("host") || url.host))
+    )
+      return json({}, 403);
+    const cookie = (id, seconds) => ({
+      "Set-Cookie":
+        "cherry=" +
+        id +
+        "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
+        seconds +
+        (url.protocol === "https:" ||
+        req.headers.get("x-forwarded-proto") === "https"
+          ? "; Secure"
+          : ""),
+    });
+    if (path === "/api/logout") {
+      await db.logout(key);
+      return json({}, 200, cookie("", 0));
+    }
+    if (path === "/api/upload") {
+      const bytes = Buffer.from(await req.arrayBuffer());
+      if (bytes.length > 4000000)
+        return json({ error: "Foto acima de 4 MB." }, 413);
+      const photo = await sharp(bytes, { limitInputPixels: 64000000 })
+        .rotate()
+        .resize(1600, 2000, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 86 })
+        .toBuffer()
+        .catch(() => null);
+      if (!photo || photo.length > 3000000)
+        return json(
+          { error: "Use uma imagem menor em JPG, PNG ou WebP." },
+          400,
+        );
+      const key = "/uploads/" + randomUUID() + ".webp";
+      await db.put(key, photo);
+      return json({ url: key });
+    }
+    const body = await req.json();
+    if (path === "/api/login") {
+      const client = hash(ip || "unknown");
+      if (!(await db.attempt(client)))
+        return json({ error: "Tente de novo em cinco minutos." }, 429);
+      if (
+        typeof body.password !== "string" ||
+        !timingSafeEqual(digest(password), digest(body.password))
+      )
+        return json({ error: "Senha incorreta." }, 401);
+      const id = randomBytes(32).toString("hex");
+      await db.clear(client);
+      await db.login(hash(id + password));
+      return json(await db.read(), 200, cookie(id, 86400));
+    }
+    if (path === "/api/save") {
+      const prev = await db.read();
+      const version = body.version;
+      if (version !== prev.version)
+        return json({ error: "Recarregue o painel. O catálogo mudou." }, 409);
+      try {
+        recordSales(body, prev);
+        validate(body);
+      } catch {
+        return json({ error: "Revise dados, datas e anúncios." }, 400);
+      }
+      body.version++;
+      if (!(await db.save(body, version)))
+        return json({ error: "Recarregue o painel. O catálogo mudou." }, 409);
+      return json(body);
+    }
+    return json({}, 404);
+  } catch (e) {
+    console.error("Falha na API", e.code || e.name);
+    return json(
+      { error: "Não foi possível concluir a operação. Tente de novo." },
+      503,
+    );
+  }
+}

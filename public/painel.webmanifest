@@ -1,0 +1,4 @@
+{
+ "id":"/admin","start_url":"/admin","scope":"/admin","name":"Cherry Closet • Painel","short_name":"Cherry","display":"standalone","lang":"pt-BR","background_color":"#ffe3f2","theme_color":"#ffe3f2",
+ "icons":[{"src":"/apple192.png","sizes":"192x192","type":"image/png"},{"src":"/apple512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}

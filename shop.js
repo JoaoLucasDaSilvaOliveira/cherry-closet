@@ -1,0 +1,189 @@
+import { pieces } from "./instagram.js";
+export const categories = [
+  "Blusas",
+  "Saias",
+  "Vestidos",
+  "Calças",
+  "Casacos",
+  "Bolsas",
+  "Calçados",
+  "Acessórios",
+  "Outros",
+];
+export const initial = {
+  categories,
+  covers: [],
+  version: 0,
+  demo: false,
+  events: [],
+  links: [],
+  about:
+    "A Cherry Closet é um brechó online de peças únicas. Cada achadinho é escolhido a dedo pra ganhar uma nova história com você.",
+  letter: "Bem-vinda ao painel da Cherry Closet!",
+  products: pieces,
+};
+export function phase(e, now = Date.now()) {
+  return now < e.start
+    ? "Em breve"
+    : e.end && now >= e.end
+      ? "Encerrado"
+      : "No ar";
+}
+export function display(p, events, now = Date.now()) {
+  const event = events.find((e) => e.id === p.event);
+  const state = event && phase(event, now);
+  const discount = state === "No ar" && !p.sold ? event.discount : 0;
+  return {
+    ...p,
+    event: state === "No ar" ? p.event : null,
+    hidden: state === "Em breve" && event.type === "Drop",
+    discount,
+    final: Math.round(p.price * (100 - discount)) / 100,
+  };
+}
+export function catalog(s, now = Date.now()) {
+  return {
+    categories: s.categories || categories,
+    covers: s.covers,
+    version: s.version,
+    about: s.about,
+    links: s.links,
+    events: s.events.filter((e) => phase(e, now) !== "Encerrado"),
+    products: s.products
+      .filter((p) => !p.demo || s.demo)
+      .map((p) => display(p, s.events, now))
+      .filter((p) => !p.hidden)
+      .map(({ cost, received, channel, ...p }) => ({
+        ...p,
+        links: p.sold
+          ? []
+          : p.reserved
+            ? p.links.filter((l) => l.label === "Instagram")
+            : p.links,
+      })),
+  };
+}
+export function validate(s) {
+  const check = (x) => {
+    if (!x) throw Error("Revise os dados, datas e links HTTPS.");
+  };
+  const str = (x) => typeof x === "string" && x.trim() && x.length <= 5000;
+  const money = (x) => Number.isFinite(x) && x >= 0 && x < 1e7;
+  const links = (ls) => {
+    check(Array.isArray(ls));
+    for (const l of ls)
+      check(
+        str(l.label) &&
+          str(l.url) &&
+          /^https:\/\/[^/]/i.test(l.url) &&
+          URL.canParse(l.url),
+      );
+  };
+  check(str(s.about) && str(s.letter) && typeof s.demo === "boolean");
+  const names = s.categories || categories;
+  check(
+    Array.isArray(names) &&
+      names.length &&
+      names.every(
+        (k) =>
+          str(k) &&
+          k.length <= 40 &&
+          k.trim() === k &&
+          k.toLowerCase() !== "todas",
+      ) &&
+      new Set(names.map((k) => k.toLowerCase())).size === names.length,
+  );
+  links(s.links);
+  check(
+    s.covers.length <= 2 &&
+      s.covers.every((f) => !f || /^\/uploads\/[a-f0-9-]+\.webp$/.test(f)),
+  );
+  const ids = new Set();
+  for (const x of [...s.events, ...s.products]) {
+    check(/^[a-zA-Z0-9-]+$/.test(x.id) && !ids.has(x.id) && str(x.name));
+    ids.add(x.id);
+  }
+  for (const e of s.events)
+    check(
+      ["Drop", "Promoção"].includes(e.type) &&
+        Number.isFinite(e.start) &&
+        (!e.end || e.end > e.start) &&
+        Number.isInteger(e.discount) &&
+        e.discount >= 0 &&
+        e.discount < 100 &&
+        (e.type === "Drop" || e.discount > 0),
+    );
+  for (const p of s.products) {
+    check(
+      str(p.size) &&
+        str(p.color) &&
+        str(p.condition) &&
+        !(p.sold && p.reserved) &&
+        names.includes(p.category) &&
+        money(p.price) &&
+        p.price > 0 &&
+        (p.demo || money(p.cost)) &&
+        (!p.sold || p.demo || p.archived || money(p.received)) &&
+        (!p.event || s.events.some((e) => e.id === p.event)),
+    );
+    check(
+      p.photos.length &&
+        p.photos.length <= 8 &&
+        p.photos.every((f) =>
+          /^\/(piece[0-7]|ig(?:[0-9]|10)|uploads\/[a-f0-9-]+)\.webp$/.test(f),
+        ),
+    );
+    links(p.links);
+    check(p.demo || p.sold || p.links.length);
+  }
+}
+
+// Historical sales without a known timestamp remain unassigned.
+export function recordSales(next, previous, now = Date.now()) {
+  const old = new Map(previous.products.map((p) => [p.id, p]));
+  for (const p of next.products) {
+    if (!p.sold) {
+      delete p.soldAt;
+      continue;
+    }
+    const prior = old.get(p.id);
+    if (p.soldAt == null) {
+      if (prior?.sold) {
+        if (prior.soldAt != null) p.soldAt = prior.soldAt;
+      } else p.soldAt = now;
+    }
+    if (
+      p.soldAt != null &&
+      (!Number.isSafeInteger(p.soldAt) ||
+        p.soldAt <= 0 ||
+        p.soldAt >= 253402300800000)
+    )
+      throw Error("Data de venda inválida");
+  }
+}
+const yearMonth = new Intl.DateTimeFormat("pt-BR", {
+  year: "numeric",
+  month: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+export function monthOf(sale) {
+  if (!sale.soldAt) return "unknown";
+  return yearMonth.format(sale.soldAt).split("/").reverse().join("-");
+}
+export function salesReport(products, month) {
+  const all = products
+    .filter((p) => p.sold)
+    .sort((a, b) => (b.soldAt || 0) - (a.soldAt || 0));
+  const months = [...new Set(all.map(monthOf))];
+  const sales = all.filter((p) => month === "all" || monthOf(p) === month);
+  const confirmed = sales.filter((p) => Number.isFinite(p.received));
+  const sum = (k) =>
+    confirmed.reduce((n, p) => n + Math.round(p[k] * 100), 0) / 100;
+  return {
+    sales,
+    months,
+    count: confirmed.length,
+    received: sum("received"),
+    cost: sum("cost"),
+  };
+}

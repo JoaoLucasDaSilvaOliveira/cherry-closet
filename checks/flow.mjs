@@ -1,0 +1,233 @@
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+const browser = await chromium.launch({
+  executablePath: process.env.BROWSER_PATH,
+});
+const p = await browser.newPage();
+const tmp = mkdtempSync(join(tmpdir(), "cherry-check-"));
+const server = spawn(process.execPath, ["server.js"], {
+  env: {
+    ...process.env,
+    HOST: "127.0.0.1",
+    PORT: "4185",
+    DATA_DIR: tmp,
+    ADMIN_PASSWORD: "testonly",
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+await Promise.race([
+  once(server.stdout, "data"),
+  once(server, "exit").then(() => {
+    throw Error("Falha ao iniciar servidor temporário");
+  }),
+]);
+import assert from "node:assert/strict";
+const base = "http://127.0.0.1:4185",
+  goto = (x) => p.goto(base + x),
+  click = (t) => p.getByText(t, { exact: true }).first().click(),
+  fill = (l, v) => p.getByLabel(l).first().fill(v);
+p.setDefaultTimeout(3500);
+await p.setViewportSize({ width: 390, height: 844 });
+try {
+  await goto("/admin");
+  const manifestURL = await p
+    .locator('link[rel="manifest"]')
+    .getAttribute("href");
+  const manifest = await (await fetch(base + manifestURL)).json();
+  assert.equal(manifest.start_url, "/admin");
+  assert.equal(manifest.display, "standalone");
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.getByText("Sem conexão").waitFor();
+  await p.context().setOffline(false);
+  await click("Tentar novamente");
+  await p.locator("#pass").waitFor();
+  await p.evaluate(() => {
+    const ev = new Event("beforeinstallprompt", { cancelable: true });
+    ev.prompt = async () => {
+      window.promptCalled = true;
+    };
+    ev.userChoice = Promise.resolve({ outcome: "dismissed" });
+    window.dispatchEvent(ev);
+  });
+  await click("Instalar painel");
+  assert.ok(await p.evaluate(() => window.promptCalled));
+  await fill("Senha", "testonly");
+  await click("Entrar");
+  await p.getByLabel("Fechar").click();
+  await click("Reservadas");
+  assert.equal(await p.locator(".record").count(), 1);
+  await click("Todas");
+  await click("Nova peça");
+  await p.locator("input[type=file]").setInputFiles("public/ig2.webp");
+  await fill("Nome da peça", "Saia de teste");
+  await p.getByRole("button", { name: /Categoria •/ }).click();
+  await p.locator("dialog[open]").getByText("Saias", { exact: true }).click();
+  await p.getByRole("radio", { name: "Reservada" }).check();
+  assert.equal(await p.locator("input[type=radio]:checked").count(), 1);
+  await p.getByRole("radio", { name: "Disponível" }).check();
+  await fill("Tamanho", "P");
+  await fill("Cor", "Azul");
+  await fill("Preço", "100");
+  await fill("Custo privado", "35");
+  await p.getByPlaceholder("https://…").fill("https://example.org/anuncio");
+  await click("Criar story");
+  await p.locator(".preview img").waitFor();
+  await fill("Título", "Peça da semana");
+  await p.locator(".preview img").waitFor();
+  const download = p.waitForEvent("download");
+  await click("Baixar story");
+  await (await download).saveAs(join(tmp, "story.png"));
+  await p.locator("dialog[open] .close").click();
+  await click("Legenda do post");
+  await p.locator("dialog[open] textarea").waitFor();
+  await p.locator("dialog[open] .close").click();
+  await p.locator(".fitList button").first().click();
+  await click("Salvar");
+  await click("Editar");
+  await click("Voltar sem salvar");
+  await click("Campanhas");
+  await click("Nova campanha");
+  await fill("Nome da campanha", "Drop de primavera");
+  await p.locator(".check").first().click();
+  await click("Salvar");
+  await click("Editar");
+  assert.equal(
+    (await (await fetch(base + "/api/shop")).json()).products.filter(
+      (x) => x.name === "Saia de teste",
+    ).length,
+    0,
+  );
+  await fill("Início", "2026-01-01T12:00");
+  await fill("Desconto", "20");
+  await click("Salvar");
+  await click("Editar");
+  const campaignStory = p.waitForEvent("download");
+  await click("Criar story da campanha");
+  await p.locator(".preview img").waitFor();
+  await click("Baixar story");
+  await (await campaignStory).saveAs(join(tmp, "evento.png"));
+  await goto("/bio");
+  await p.locator('a[href^="/evento"]').click();
+  await p.locator("article .love").click();
+  await p.locator("article a").click();
+  await p.getByText("Ver anúncio").waitFor();
+  assert.equal(
+    await p.locator("a.primary").getAttribute("href"),
+    "https://example.org/anuncio",
+  );
+  assert.match(await p.locator("strong").innerText(), /80,00/);
+  await p.locator(".fits a").first().waitFor();
+  await goto("/favoritos");
+  await p.locator("article").waitFor();
+  await goto("/admin");
+  await click("Editar");
+  await click("Vendida");
+  await fill("Plataforma da venda", "Shopee");
+  assert.ok(await p.getByLabel("Data da venda").inputValue());
+  await fill("Data da venda", "2025-04-12T14:00");
+  await click("Salvar");
+  await click("Financeiro");
+  await p.locator(".balance strong").getByText(/45,00/).waitFor();
+  assert.equal(await p.locator(".sale").count(), 4);
+  await p.getByRole("button", { name: /Período de vendas/ }).click();
+  await click("abril de 2025");
+  assert.equal(await p.locator(".sale").count(), 1);
+  await p.getByRole("button", { name: /Período de vendas/ }).click();
+  await click("Todos os meses");
+  await p
+    .locator(".sale")
+    .filter({ hasText: "Registrar recebimento" })
+    .first()
+    .click();
+  await fill("Custo privado", "10");
+  await fill("Valor recebido", "25");
+  await fill("Plataforma da venda", "Instagram");
+  await click("Salvar");
+  await p.locator(".balance strong").getByText(/60,00/).waitFor();
+  await click("Loja e bio");
+  await click("Perfil e capa");
+  await p.locator("input[type=file]").last().setInputFiles("public/ig1.webp");
+  await p.locator('.line img[src^="/uploads"]').waitFor();
+  await click("Salvar");
+  await click("Links da bio");
+  await click("Adicionar link");
+  await p.getByPlaceholder("Plataforma").fill("Enjoei");
+  await p.getByPlaceholder("https://…").fill("https://example.org/enjoei");
+  await click("Salvar");
+  await click("Categorias");
+  await fill("Nova categoria", "Jeans");
+  await click("Adicionar categoria");
+  await click("Categorias");
+  await p.getByLabel("Renomear Jeans").click();
+  await fill("Renomear Jeans", "Denim");
+  await click("Salvar nome");
+  await click("Categorias");
+  await p.getByLabel("Excluir Denim").click();
+  p.once("dialog", (d) => d.accept());
+  await click("Confirmar exclusão");
+  await p.getByText("Perfil e capa").waitFor();
+  await click("Sair");
+  await p.getByText("Entrar").waitFor();
+  await goto("/bio");
+  await p.getByText("Enjoei").waitFor();
+  await goto("/descobrir");
+  const swipe = p.locator(".discover .swipe");
+  await swipe.waitFor();
+  const b = await swipe.boundingBox();
+  await p.mouse.move(b.x + 90, b.y + 90);
+  await p.mouse.down();
+  await p.mouse.move(b.x + 195, b.y + 90, { steps: 5 });
+  await p.mouse.up();
+  while (await swipe.count()) await click("Passar");
+  await p.getByText("Seus favoritos").waitFor();
+  assert.ok((await p.locator(".discover .line").count()) >= 2);
+  for (const width of [320, 390, 768, 820, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 844 });
+    for (const path of [
+      "/",
+      "/bio",
+      "/admin",
+      "/peca/cherry-0",
+      "/descobrir",
+    ]) {
+      await goto(path);
+      await p.waitForSelector("main");
+      if (path.startsWith("/peca/")) {
+        const img = p.locator(".piecePhoto");
+        await img.evaluate((el) => el.decode());
+        assert.ok((await img.boundingBox()).height >= 240);
+      }
+      assert.equal(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+        0,
+        path + " " + width,
+      );
+    }
+  }
+  await p.setViewportSize({ width: 360, height: 780 });
+  await p.route("**/ig1.webp", (r) => r.abort());
+  await goto("/peca/cherry-1");
+  await p
+    .locator('.piecePhoto[src="/thumb1.webp"]')
+    .evaluate((el) => el.decode());
+  await p.getByLabel("Ampliar foto").click();
+  await p
+    .locator('.fullPhoto[src="/thumb1.webp"]')
+    .evaluate((el) => el.decode());
+  console.log("OK");
+} catch (e) {
+  console.log(e, await p.locator("body").innerText());
+  process.exitCode = 1;
+}
+await browser.close();
+server.kill();
+await once(server, "exit");
+rmSync(tmp, { recursive: true });

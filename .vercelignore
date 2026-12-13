@@ -1,0 +1,13 @@
+.env*
+data/
+backups/
+tmp/
+checks/
+output/
+.codex-attachments/
+.taste-skill/
+
+.impeccable/
+.netlify/
+public/hero*.webp
+public/piece*.webp
