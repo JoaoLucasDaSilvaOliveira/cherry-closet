@@ -38,5 +38,21 @@
       "source": "/descobrir",
       "destination": "/index.html"
     }
+  ],
+  "functions": {
+    "api/reminders.js": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "deliveries"
+        }
+      ]
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/schedule",
+      "schedule": "0 6 * * *"
+    }
   ]
 }

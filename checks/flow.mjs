@@ -130,8 +130,25 @@ try {
   await click("Vendida");
   await fill("Plataforma da venda", "Shopee");
   assert.ok(await p.getByLabel("Data da venda").inputValue());
+  await fill("Nome da cliente", "Ana Teste");
+  await fill("Endereço completo", "Rua das Rosas, 12, Florianópolis, SC");
+  await fill("Entrega na casa", "2028-04-12T16:30");
   await fill("Data da venda", "2025-04-12T14:00");
   await click("Salvar");
+  await click("Entregas");
+  await p.locator(".parcel").getByText("Ana Teste").waitFor();
+  assert.ok(
+    (await p.locator(".agenda a").getAttribute("href")).includes(
+      "google.com/maps",
+    ),
+  );
+  assert.ok(
+    !(await (await fetch(base + "/api/shop")).text()).includes("Ana Teste"),
+  );
+  if (process.env.AGENDA_SCREEN)
+    await p.screenshot({ path: process.env.AGENDA_SCREEN });
+  await click("Marcar como entregue");
+  await p.getByText(/Tudo em dia/).waitFor();
   await click("Financeiro");
   await p.locator(".balance strong").getByText(/45,00/).waitFor();
   assert.equal(await p.locator(".sale").count(), 4);

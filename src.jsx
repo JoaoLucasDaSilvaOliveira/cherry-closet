@@ -1,6 +1,9 @@
 import React, { useState as state, useEffect as effect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Bell,
+  Truck,
+  MapPin,
   MessageCircle,
   ZoomIn,
   ShoppingBag,
@@ -2007,6 +2010,21 @@ function Editor({ kind, item, s, save, back, busy }) {
               {field("channel", "Plataforma da venda")}
             </div>
           )}
+          {d.sold &&
+            (d.delivery || !item.sold ? (
+              <DeliveryForm
+                delivery={d.delivery}
+                update={(value) => put("delivery", value)}
+              />
+            ) : (
+              <button
+                type="button"
+                className="pill"
+                onClick={() => put("delivery", { method: "home" })}
+              >
+                Agendar entrega
+              </button>
+            ))}
           <Fits
             p={d}
             products={s.products.map((p) => display(p, s.events))}
@@ -2201,6 +2219,240 @@ function Editor({ kind, item, s, save, back, busy }) {
     </form>
   );
 }
+function DeliveryForm({ delivery, update }) {
+  const d = delivery || { method: "home" };
+  const post = d.method === "post";
+  return (
+    <section className="dispatch">
+      <h3>Entrega da peça</h3>
+      <div className="statuses">
+        {[
+          ["home", "Presencial"],
+          ["post", "Online · Correios"],
+        ].map(([value, text]) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="method"
+              checked={d.method === value}
+              onChange={() => update({ ...d, method: value })}
+            />
+            {text}
+          </label>
+        ))}
+      </div>
+      <label>
+        Nome da cliente
+        <input
+          required
+          maxLength={120}
+          pattern=".*\S.*"
+          value={d.customer || ""}
+          onChange={(e) => update({ ...d, customer: e.target.value })}
+        />
+      </label>
+      <label>
+        Endereço completo da cliente
+        <textarea
+          required
+          rows={3}
+          maxLength={450}
+          placeholder="Rua, número, complemento, bairro, cidade, UF e CEP"
+          value={d.address || ""}
+          onChange={(e) => update({ ...d, address: e.target.value })}
+        />
+      </label>
+      <label>
+        {post ? "Postagem nos Correios" : "Entrega na casa da cliente"}{" "}
+        (Brasília)
+        <input
+          required
+          type="datetime-local"
+          value={localDate(d.at)}
+          onChange={(e) => update({ ...d, at: parseDate(e.target.value) })}
+        />
+      </label>
+    </section>
+  );
+}
+
+function Alerts() {
+  const [active, toggle] = state(false),
+    [busy, wait] = state(false),
+    [key, setKey] = state(),
+    [error, fail] = state("");
+  const supported =
+    "PushManager" in window &&
+    "Notification" in window &&
+    "serviceWorker" in navigator;
+  effect(() => {
+    if (!supported) return;
+    navigator.serviceWorker.ready
+      .then(async (reg) => {
+        const sub = await reg.pushManager.getSubscription();
+        const config = await api("push", sub?.toJSON() || {});
+        setKey(config.publicKey);
+        toggle(!!sub);
+      })
+      .catch((e) => fail(e.message));
+  }, []);
+  async function click() {
+    wait(true);
+    try {
+      if (!active && (await Notification.requestPermission()) !== "granted")
+        throw Error(
+          "Permita as notificações da Cherry nos Ajustes do aparelho.",
+        );
+      const reg = await navigator.serviceWorker.ready;
+      if (active) {
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          await api("push", { endpoint: sub.endpoint, remove: true });
+          await sub.unsubscribe();
+        }
+      } else {
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key,
+        });
+        await api("push", sub.toJSON());
+      }
+      toggle(!active);
+      fail("");
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="alerts">
+      <div>
+        <b>
+          <Bell /> Lembretes de entrega
+        </b>
+        <small>
+          No dia, às 8h ou mais cedo, e uma hora antes do compromisso.
+        </small>
+      </div>
+      {supported ? (
+        <button
+          type="button"
+          className="pill"
+          disabled={!key || busy}
+          onClick={click}
+        >
+          {active ? "Desativar avisos" : "Ativar avisos"}
+        </button>
+      ) : (
+        <small>
+          No iPhone, abra pelo ícone da Tela de Início com iOS 16.4 ou mais
+          recente.
+        </small>
+      )}
+      {error && <small role="alert">{error}</small>}
+    </section>
+  );
+}
+
+function Deliveries({ real, edit, complete, busy }) {
+  const [done, filter] = state(false);
+  const [now, tick] = state(Date.now);
+  effect(() => {
+    const timer = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const items = real
+    .filter((p) => p.sold && p.delivery)
+    .sort((a, b) => a.delivery.at - b.delivery.at);
+  const pending = items.filter((p) => !p.delivery.done);
+  const list = done ? items.filter((p) => p.delivery.done).reverse() : pending;
+  return (
+    <div className="agenda">
+      <Alerts />
+      <div className="segments">
+        {["Pendentes", "Concluídas"].map((label, i) => (
+          <button
+            key={label}
+            aria-pressed={done === !!i}
+            className={done === !!i ? "active" : ""}
+            onClick={() => filter(!!i)}
+          >
+            {label} · {i ? items.length - pending.length : pending.length}
+          </button>
+        ))}
+      </div>
+      {!list.length && (
+        <p>
+          {done
+            ? "As entregas concluídas aparecem aqui."
+            : "Tudo em dia! Ao marcar uma peça como vendida, agende a entrega."}
+        </p>
+      )}
+      {list.map((p) => {
+        const d = p.delivery,
+          post = d.method === "post";
+        const day = localDate(d.at).slice(0, 10);
+        const when =
+          day === localDate(now).slice(0, 10)
+            ? "Hoje"
+            : day === localDate(now + 86400000).slice(0, 10)
+              ? "Amanhã"
+              : day.split("-").reverse().join("/");
+        return (
+          <article key={p.id}>
+            <header>
+              <b>
+                {!done && d.at < now ? "Em atraso · " : ""}
+                {when} às {localDate(d.at).slice(11)}
+              </b>
+              <small>{post ? "Correios" : "Presencial"}</small>
+            </header>
+            <div className="parcel">
+              <img src={p.photos[0]} alt="" />
+              <div>
+                <strong>{d.customer}</strong>
+                <small>{p.name}</small>
+                <span>{d.address}</span>
+              </div>
+            </div>
+            <div className="actions">
+              <button onClick={() => edit(p)}>Editar</button>
+              {post ? (
+                <button onClick={() => copy(d.address)}>
+                  <Copy /> Copiar endereço
+                </button>
+              ) : (
+                <a
+                  href={
+                    "https://www.google.com/maps/dir/?api=1&destination=" +
+                    encodeURIComponent(d.address)
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MapPin /> Ver rota
+                </a>
+              )}
+              <button
+                className="pill"
+                disabled={busy}
+                onClick={() => complete(p)}
+              >
+                {done
+                  ? "Reabrir"
+                  : post
+                    ? "Marcar como postada"
+                    : "Marcar como entregue"}
+              </button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
 function Admin() {
   const [visible, reveal] = state(false),
     [status, selectStatus] = state("Todas"),
@@ -2215,10 +2467,12 @@ function Admin() {
     };
   }, []);
   const [month, chooseMonth] = state("all");
-  const tabs = [Shirt, CalendarDays, Wallet, ShopIcon];
+  const tabs = [Shirt, CalendarDays, Wallet, Truck, ShopIcon];
   const [s, set] = state(),
     [edit, change] = state(),
-    [tab, go] = state("Peças"),
+    [tab, go] = state(
+      location.search.includes("tab=entregas") ? "Entregas" : "Peças",
+    ),
     [letter, show] = state(false),
     [busy, wait] = state(false),
     [q, search] = state("");
@@ -2232,10 +2486,16 @@ function Admin() {
     wait(true);
     try {
       const v = await api(path, data);
+      const warning = v.pushWarning;
+      delete v.pushWarning;
       set(path === "logout" ? null : v);
       change(null);
       if (path === "save") {
-        notice("Salvo ♡");
+        notice(
+          warning
+            ? "Venda salva. Abra Entregas para reativar os avisos."
+            : "Salvo ♡",
+        );
         scrollTo(0, 0);
       }
       if (path === "login" && !localStorage.opened) show(true);
@@ -2328,25 +2588,51 @@ function Admin() {
                 <>
                   <h2>{tab === "Peças" ? "Meu closet" : tab}</h2>
                   <div className="tabs">
-                    {["Peças", "Campanhas", "Financeiro", "Loja e bio"].map(
-                      (t, i) => (
-                        <button
-                          aria-pressed={tab === t}
-                          className={tab === t ? "active" : ""}
-                          key={t}
-                          onClick={() => {
-                            go(t);
-                            scrollTo(0, 0);
-                            search("");
-                          }}
-                        >
-                          {React.createElement(tabs[i])}
-                          {t}
-                        </button>
-                      ),
-                    )}
+                    {[
+                      "Peças",
+                      "Campanhas",
+                      "Financeiro",
+                      "Entregas",
+                      "Loja e bio",
+                    ].map((t, i) => (
+                      <button
+                        aria-pressed={tab === t}
+                        className={tab === t ? "active" : ""}
+                        key={t}
+                        onClick={() => {
+                          go(t);
+                          scrollTo(0, 0);
+                          search("");
+                        }}
+                      >
+                        {React.createElement(tabs[i])}
+                        {t}
+                      </button>
+                    ))}
                   </div>
-                  {tab === "Financeiro" ? (
+                  {tab === "Entregas" ? (
+                    <Deliveries
+                      real={real}
+                      busy={busy}
+                      edit={start}
+                      complete={(item) =>
+                        run("save", {
+                          ...s,
+                          products: s.products.map((p) =>
+                            p.id === item.id
+                              ? {
+                                  ...p,
+                                  delivery: {
+                                    ...p.delivery,
+                                    done: !p.delivery.done,
+                                  },
+                                }
+                              : p,
+                          ),
+                        })
+                      }
+                    />
+                  ) : tab === "Financeiro" ? (
                     <Finance
                       real={real}
                       edit={start}

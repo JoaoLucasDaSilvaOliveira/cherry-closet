@@ -81,3 +81,29 @@ test("financeiro por mês em Brasília, virada do ano e vendas antigas", () => {
   assert.equal(salesReport(next.products, "unknown").sales.length, 1);
   assert.equal(salesReport(next.products, "all").received, 16);
 });
+
+import { checkDeliveries, reminders } from "./delivery.js";
+test("entregas privadas, obrigatórias nas novas vendas e removidas ao desfazer", () => {
+  const item = { ...p, sold: true };
+  const next = { ...shop, products: [item] };
+  assert.throws(() => checkDeliveries(next, shop));
+  checkDeliveries(next, next);
+  const at = Date.parse("2026-12-14T18:00Z");
+  item.delivery = {
+    method: "home",
+    customer: "Ana",
+    address: "Rua das Flores",
+    at,
+  };
+  checkDeliveries(next, shop);
+  assert.equal(catalog(next, 200).products[0].delivery, undefined);
+  assert.deepEqual(
+    reminders([item], at - 9 * 3600000).map((j) => j.due),
+    [at - 7 * 3600000, at - 3600000],
+  );
+  item.delivery.done = true;
+  assert.deepEqual(reminders([item], at - 1), []);
+  item.sold = false;
+  checkDeliveries(next, shop);
+  assert.equal(item.delivery, undefined);
+});

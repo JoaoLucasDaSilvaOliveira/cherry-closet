@@ -29,3 +29,13 @@ Rode `npm run backup` para exportar a base principal em backups/ com o SQLite e 
 Use `npm test` para regras financeiras, filtros, busca e persistência local. Para o teste de navegador, instale Chromium com `npx playwright install chromium` e rode `npm run check`. O teste usa dados temporários. O script checks/cloud.mjs grava um upload e incrementa a versão do catálogo. Use apenas em uma branch de teste.
 
 Para iniciar um banco Neon vazio, rode o servidor local uma vez sem DATABASE_URL para criar o SQLite. Depois, configure DATABASE_URL em .env e execute `npm run migrate` antes da publicação.
+
+## Entregas no painel
+
+Ao marcar uma peça como Vendida, preencha o nome da cliente, endereço completo e data e hora de Brasília. Escolha Presencial para combinar a visita ou Online · Correios para agendar a postagem. Em vendas antigas, use Agendar entrega.
+
+Em Entregas, use Ver rota para abrir o Google Maps ou Copiar endereço para preparar o envio. Depois, marque como entregue ou postada. Reabrir devolve a peça às pendências. Desfazer a venda remove os dados de entrega.
+
+No iPhone com iOS 16.4 ou superior, abra o painel pelo ícone da Tela de Início. Em Entregas, toque em Ativar avisos e autorize. Os lembretes são por dispositivo. Para interromper, use Desativar avisos antes de sair da conta.
+
+O envio usa Neon e Vercel Queues em produção. Configure CRON_SECRET como segredo aleatório na Vercel. O cron diário repõe as próximas 48 horas e o salvamento agenda os horários próximos. As chaves VAPID são geradas no Neon. O primeiro aviso sai às 8h ou duas horas antes para compromissos antecipados, quando couber no dia. O segundo sai uma hora antes. Cadastros tardios recebem o aviso aplicável enquanto a entrega ainda está pendente.

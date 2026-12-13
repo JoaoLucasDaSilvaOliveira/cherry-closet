@@ -13,3 +13,20 @@ self.addEventListener("fetch", (e) => {
   )
     e.respondWith(fetch(e.request).catch(() => caches.match("/offline.html")));
 });
+self.addEventListener("install", (event) =>
+  event.waitUntil(self.skipWaiting()),
+);
+self.addEventListener("push", (event) => {
+  const { title, body, tag } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      icon: "/apple192.png",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/admin?tab=entregas"));
+});

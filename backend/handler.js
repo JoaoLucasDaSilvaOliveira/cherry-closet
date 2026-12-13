@@ -1,3 +1,5 @@
+import { checkDeliveries } from "../delivery.js";
+import { setup, subscribe, schedule, notify } from "./push.js";
 import {
   createHash,
   randomUUID,
@@ -43,6 +45,17 @@ export async function handle(
     }
     if (path === "/api/shop")
       return json({ ...catalog(await db.read()), now: Date.now() });
+    if (path === "/api/schedule") {
+      if (
+        !process.env.CRON_SECRET ||
+        req.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
+      )
+        return json({}, 401);
+      await notify(db);
+      await db.sql`delete from cherry.alerts where expires<now()`;
+      await schedule((await db.read()).products);
+      return json({ ok: true });
+    }
     const token = req.headers
       .get("cookie")
       ?.match(/(?:^|; )cherry=([a-f0-9]{64})/)?.[1];
@@ -59,6 +72,7 @@ export async function handle(
     if (
       ![
         "/api/admin",
+        "/api/push",
         "/api/save",
         "/api/logout",
         "/api/login",
@@ -112,6 +126,20 @@ export async function handle(
       return json({ url: key });
     }
     const body = await req.json();
+    if (path === "/api/push") {
+      if (!db.sql || process.env.VERCEL_ENV !== "production")
+        return json(
+          { error: "Avisos disponíveis no painel de produção." },
+          400,
+        );
+      const { publicKey } = await setup(db.sql);
+      if (body.endpoint) {
+        if (!(await subscribe(db.sql, body)))
+          return json({ error: "Dispositivo inválido." }, 400);
+        if (!body.remove) await schedule((await db.read()).products);
+      }
+      return json({ publicKey });
+    }
     if (path === "/api/login") {
       const client = hash(ip || "unknown");
       if (!(await db.attempt(client)))
@@ -132,6 +160,7 @@ export async function handle(
       if (version !== prev.version)
         return json({ error: "Recarregue o painel. O catálogo mudou." }, 409);
       try {
+        checkDeliveries(body, prev);
         recordSales(body, prev);
         validate(body);
       } catch {
@@ -140,6 +169,13 @@ export async function handle(
       body.version++;
       if (!(await db.save(body, version)))
         return json({ error: "Recarregue o painel. O catálogo mudou." }, 409);
+      if (process.env.VERCEL_ENV === "production") {
+        try {
+          await schedule(body.products);
+        } catch {
+          return json({ ...body, pushWarning: true });
+        }
+      }
       return json(body);
     }
     return json({}, 404);

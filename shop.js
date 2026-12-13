@@ -53,7 +53,7 @@ export function catalog(s, now = Date.now()) {
       .filter((p) => !p.demo || s.demo)
       .map((p) => display(p, s.events, now))
       .filter((p) => !p.hidden)
-      .map(({ cost, received, channel, ...p }) => ({
+      .map(({ cost, received, channel, delivery, ...p }) => ({
         ...p,
         links: p.sold
           ? []
