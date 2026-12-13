@@ -72,6 +72,7 @@ export function catalog(s, now = Date.now()) {
           received,
           channel,
           delivery,
+          beforeSale,
           offer,
           campaignOffer,
           ...p
@@ -166,16 +167,39 @@ export function validate(s) {
   }
 }
 
+export function cancelSale(product) {
+  const {
+    beforeSale,
+    received,
+    channel,
+    delivery,
+    soldAt,
+    archived,
+    ...piece
+  } = product;
+  return {
+    ...piece,
+    sold: false,
+    archived: false,
+    reserved: !!beforeSale?.reserved,
+    links: beforeSale?.links?.length ? beforeSale.links : piece.links,
+  };
+}
+
 // Historical sales without a known timestamp remain unassigned.
-export function recordSales(next, previous, now = Date.now()) {
+export function recordSales(next, previous, now = Date.now(), restoreId) {
   const old = new Map(previous.products.map((p) => [p.id, p]));
   for (const p of next.products) {
     if (!p.sold) {
       delete p.soldAt;
+      delete p.beforeSale;
       continue;
     }
     const prior = old.get(p.id);
-    if (p.soldAt == null) {
+    if (prior?.sold) p.beforeSale = prior.beforeSale;
+    else
+      p.beforeSale = { reserved: !!prior?.reserved, links: prior?.links || [] };
+    if (p.soldAt == null && p.id !== restoreId) {
       if (prior?.sold) {
         if (prior.soldAt != null) p.soldAt = prior.soldAt;
       } else p.soldAt = now;

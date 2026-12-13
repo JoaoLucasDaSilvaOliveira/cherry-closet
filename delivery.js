@@ -1,4 +1,4 @@
-export function checkDeliveries(next, previous) {
+export function checkDeliveries(next, previous, restoreId) {
   const old = new Map(previous.products.map((p) => [p.id, p]));
   for (const product of next.products) {
     if (!product.sold) {
@@ -8,7 +8,8 @@ export function checkDeliveries(next, previous) {
     const prior = old.get(product.id);
     const d = product.delivery;
     if (!d && (product.demo || prior?.sold)) continue;
-    const postponed = d?.at === null && prior?.sold && !d.done;
+    const postponed =
+      d?.at === null && (prior?.sold || restoreId === product.id) && !d.done;
     if (
       !d ||
       !["home", "post"].includes(d.method) ||

@@ -58,7 +58,7 @@ test("importação preserva reservas e vendas sem anúncios de compra", () => {
     [],
   );
 });
-import { recordSales, salesReport } from "./shop.js";
+import { cancelSale, recordSales, salesReport } from "./shop.js";
 test("financeiro por intervalo em Brasília, virada do ano e vendas antigas", () => {
   const past = { id: "old", sold: true, cost: 0 };
   const old = { products: [past] };
@@ -169,28 +169,43 @@ test("a divulgação calcula os máximos por unidade só entre peças participan
   products[0].campaignOffer = undefined;
   assert.throws(() => validate(state));
 });
-test("cancelar e restaurar afeta lembretes sem remover venda", () => {
-  const sold = {
-    ...p,
-    sold: true,
-    soldAt: 100,
-    received: 40,
-    delivery: {
-      customer: "Teste",
-      address: "Rua A",
-      at: 99999999,
-      method: "home",
-    },
-  };
-  const cancelled = {
-    ...sold,
-    delivery: undefined,
-  };
-  checkDeliveries({ products: [cancelled] }, { products: [sold] });
-  assert.deepEqual(reminders([cancelled], 1), []);
-  assert.equal(salesReport([cancelled]).received, 40);
-  checkDeliveries({ products: [sold] }, { products: [cancelled] });
-  assert.ok(reminders([sold], 1).length > 0);
+test("cancelar venda restaura a disponibilidade anterior e desfazer recupera a entrega adiada", () => {
+  for (const reserved of [true, false]) {
+    const original = { ...p, reserved, sold: false };
+    const sale = {
+      ...p,
+      sold: true,
+      reserved: false,
+      links: [],
+      received: 40,
+      channel: "Shopee",
+      delivery: {
+        customer: "Ana",
+        address: "Rua A",
+        method: "home",
+        at: 10000000,
+      },
+    };
+    const state = (item) => ({ products: [item] });
+    recordSales(state(sale), state(original), 100);
+    assert.ok(
+      !(
+        "beforeSale" in catalog({ ...shop, products: [sale] }, 150).products[0]
+      ),
+    );
+    const postponed = { ...sale, delivery: { ...sale.delivery, at: null } };
+    recordSales(state(postponed), state(sale));
+    const returned = cancelSale(postponed);
+    assert.deepEqual(returned, original);
+    assert.equal(salesReport([returned]).received, 0);
+    assert.deepEqual(reminders([returned], 1), []);
+    checkDeliveries(state(postponed), state(returned), postponed.id);
+    recordSales(state(postponed), state(returned), 200, postponed.id);
+    assert.equal(postponed.soldAt, 100);
+    assert.equal(salesReport([postponed]).received, 40);
+    assert.equal(cancelSale(postponed).reserved, reserved);
+  }
+  assert.equal(cancelSale({ ...p, sold: true }).reserved, false);
 });
 test("adiar mantém a venda e só reagendar reativa os lembretes", () => {
   const at = Date.parse("2028-04-12T18:00Z");

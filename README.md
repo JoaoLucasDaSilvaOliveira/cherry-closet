@@ -34,7 +34,7 @@ Para iniciar um banco Neon vazio, rode o servidor local uma vez sem DATABASE_URL
 
 Ao marcar uma peça como Vendida, preencha o nome da cliente, endereço completo e data e hora de Brasília. Escolha Presencial para combinar a visita ou Online · Correios para agendar a postagem. Em vendas antigas, use Agendar entrega.
 
-Em Entregas, use Ver rota para abrir o Google Maps ou Copiar endereço para preparar o envio. Depois, marque como entregue ou postada. Use Desfazer conclusão para voltar às pendências. Cancelar entrega remove o agendamento, os dados da cliente e os lembretes, preservando a peça e a venda. O botão Desfazer recupera a última alteração enquanto a aba estiver aberta. Desfazer a venda remove os dados de entrega.
+Em Entregas, use Ver rota para abrir o Google Maps ou Copiar endereço para preparar o envio. Depois, marque como entregue ou postada. Use Desfazer conclusão para voltar às pendências. Cancelar venda remove o registro do financeiro, a entrega, os dados da cliente e os lembretes. A peça volta ao estado anterior, disponível ou reservada. Vendas antigas sem histórico voltam como disponíveis. Use Desfazer antes de sair da aba ou fazer outra alteração para recuperar a venda e a entrega.
 
 No iPhone com iOS 16.4 ou superior, abra o painel pelo ícone da Tela de Início. Em Entregas, toque em Ativar avisos e autorize. Os lembretes são por dispositivo. Para interromper, use Desativar avisos antes de sair da conta.
 
@@ -52,4 +52,4 @@ A loja aplica a oferta que mais reduz o preço. Ao fim da campanha, volta a vale
 
 Em Entregas → Pendentes, use Editar entrega para trocar a data e o horário. Se ainda não tiver outra data, toque em Adiar entrega. A peça fica em A combinar, com os dados da cliente salvos e os lembretes pausados. Toque em Retomar entrega, escolha a nova data e salve para reativá-los.
 
-Se a entrega já foi cancelada, use Agendar entrega de uma venda anterior. Escolha a peça e informe novamente os dados da cliente. Essas ações preservam a venda no financeiro.
+Para vendas antigas que ficaram sem entrega, use Agendar entrega de uma venda anterior. Escolha a peça e informe novamente os dados da cliente. Essas ações preservam a venda no financeiro.

@@ -161,8 +161,10 @@ export async function handle(
       if (version !== prev.version)
         return json({ error: "Recarregue o painel. O catálogo mudou." }, 409);
       try {
-        checkDeliveries(body, prev);
-        recordSales(body, prev);
+        const restoreId = body.restoreSaleId;
+        delete body.restoreSaleId;
+        checkDeliveries(body, prev, restoreId);
+        recordSales(body, prev, Date.now(), restoreId);
         validate(body);
         for (const campaign of body.events) {
           const prior = prev.events.find((e) => e.id === campaign.id);

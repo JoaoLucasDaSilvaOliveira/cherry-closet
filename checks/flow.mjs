@@ -206,18 +206,25 @@ try {
   await p.getByText("19/04/2028 às 17:30").waitFor();
   await click("Editar entrega");
   assert.equal(await p.getByText("Excluir peça").count(), 0);
-  p.once("dialog", (d) => d.accept());
-  await click("Cancelar entrega");
-  await p.locator(".undoDelivery").waitFor();
-  await click("Agendar entrega de uma venda anterior");
-  await p
-    .locator(".unscheduled button")
-    .filter({ hasText: "Saia de teste" })
-    .click();
-  assert.equal(await p.getByLabel("Nome da cliente").inputValue(), "");
-  await click("Voltar sem salvar");
+  await click("Cancelar venda");
+  await click("Manter venda");
+  await click("Cancelar venda");
+  await click("Confirmar cancelamento");
+  await p.getByText(/Venda cancelada/).waitFor();
+  const savedPiece = async () =>
+    (await (await p.request.get(base + "/api/admin")).json()).products.find(
+      (x) => x.name === "Saia de teste",
+    );
+  const returned = await savedPiece();
+  assert.equal(returned.sold, false);
+  assert.equal(returned.delivery, undefined);
+  assert.equal(returned.received, undefined);
   await click("Desfazer");
   await p.locator(".parcel").waitFor();
+  const restored = await savedPiece();
+  assert.equal(restored.sold, true);
+  assert.equal(restored.delivery.customer, "Ana Teste");
+  assert.equal(restored.received, 80);
   await click("Marcar como entregue");
   await p.getByText(/Tudo em dia/).waitFor();
   await click("Financeiro");

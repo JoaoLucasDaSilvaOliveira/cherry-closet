@@ -50,7 +50,7 @@ import "./style.css";
 import "./finish.css";
 import "./product.css";
 import "./cherry.css";
-import { categories, display, phase, salesReport } from "./shop";
+import { cancelSale, categories, display, phase, salesReport } from "./shop";
 const money = (x) =>
   x.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const date = (x) =>
@@ -2734,15 +2734,72 @@ function Alerts() {
   );
 }
 
+function CancelSaleDialog({ item, close, confirmSale, busy }) {
+  const restored = cancelSale(item);
+  const [links, setLinks] = state(
+    restored.links.length ? restored.links : [{ label: "", url: "" }],
+  );
+  return (
+    <Modal close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          confirmSale({ ...restored, links });
+        }}
+      >
+        <h2>Cancelar venda?</h2>
+        <p>
+          <b>{item.name}</b> voltará ao catálogo como{" "}
+          <b>{restored.reserved ? "reservada" : "disponível"}</b>.
+        </p>
+        {!item.beforeSale && (
+          <p className="hint">
+            Esta venda é antiga e o status anterior não foi registrado.
+          </p>
+        )}
+        <p>
+          A venda
+          {Number.isFinite(item.received) ? " de " + money(item.received) : ""}{" "}
+          sairá do financeiro. A entrega, os dados da cliente e os lembretes
+          serão removidos.
+        </p>
+        {!restored.links.length && (
+          <>
+            <p>Adicione um anúncio para recolocar a peça no catálogo.</p>
+            <Links links={links} set={setLinks} />
+          </>
+        )}
+        <div className="row">
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={close}
+          >
+            Manter venda
+          </button>
+          <button className="primary" disabled={busy || !links.length}>
+            Confirmar cancelamento
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 function Deliveries({ real, update, busy }) {
   const [status, filter] = state("Pendentes");
   const [editing, edit] = state(null);
   const [undo, remember] = state(null);
-  async function saveDelivery(p, delivery, message) {
-    if (await update(p.id, delivery)) {
+  const [cancelling, askCancel] = state(null);
+  async function saveChange(p, next, message, restore = false) {
+    if (await update(next, restore)) {
+      askCancel(null);
       edit(null);
       remember(message ? { item: p, message } : null);
     }
+  }
+  function saveDelivery(p, delivery, message) {
+    return saveChange(p, { ...p, delivery }, message);
   }
   function startEditing(item) {
     edit({ item, draft: item.delivery || { method: "home" } });
@@ -2758,16 +2815,6 @@ function Deliveries({ real, update, busy }) {
     ) {
       saveDelivery(item, { ...item.delivery, at: null }, "Entrega adiada");
     }
-  }
-  function cancelDelivery(p) {
-    if (
-      confirm(
-        "Cancelar a entrega de “" +
-          p.name +
-          "”? A peça continua vendida e o valor fica no financeiro. O endereço e os lembretes serão removidos.",
-      )
-    )
-      saveDelivery(p, undefined, "Entrega cancelada");
   }
   const [now, tick] = state(Date.now);
   effect(() => {
@@ -2785,6 +2832,14 @@ function Deliveries({ real, update, busy }) {
   const list = groups[status];
   const pending = status === "Pendentes";
 
+  const confirmation = cancelling && (
+    <CancelSaleDialog
+      item={cancelling}
+      busy={busy}
+      close={() => askCancel(null)}
+      confirmSale={(next) => saveChange(cancelling, next, "Venda cancelada")}
+    />
+  );
   if (editing) {
     const { item, draft } = editing;
     const action = !item.delivery
@@ -2793,45 +2848,49 @@ function Deliveries({ real, update, busy }) {
         ? "Retomar entrega"
         : "Editar entrega";
     return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          saveDelivery(
-            item,
-            draft,
-            item.delivery?.at === draft.at
-              ? "Entrega atualizada"
-              : "Entrega agendada",
-          );
-        }}
-      >
-        <button type="button" onClick={() => edit(null)}>
-          <ArrowLeft /> Voltar sem salvar
-        </button>
-        <h3>{action}</h3>
-        <p>{item.name}</p>
-        <DeliveryForm
-          delivery={draft}
-          update={(draft) => edit({ item, draft })}
-        />
-        <button disabled={busy} className="primary">
-          Salvar entrega
-        </button>
-        {item.delivery && (
-          <button
-            type="button"
-            className="pill"
-            disabled={busy}
-            onClick={() => cancelDelivery(item)}
-          >
-            Cancelar entrega
+      <>
+        {confirmation}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveDelivery(
+              item,
+              draft,
+              item.delivery?.at === draft.at
+                ? "Entrega atualizada"
+                : "Entrega agendada",
+            );
+          }}
+        >
+          <button type="button" onClick={() => edit(null)}>
+            <ArrowLeft /> Voltar sem salvar
           </button>
-        )}
-      </form>
+          <h3>{action}</h3>
+          <p>{item.name}</p>
+          <DeliveryForm
+            delivery={draft}
+            update={(draft) => edit({ item, draft })}
+          />
+          <button disabled={busy} className="primary">
+            Salvar entrega
+          </button>
+          {item.delivery && (
+            <button
+              type="button"
+              className="pill"
+              disabled={busy}
+              onClick={() => askCancel(item)}
+            >
+              Cancelar venda
+            </button>
+          )}
+        </form>
+      </>
     );
   }
   return (
     <div className="agenda">
+      {confirmation}
       <Alerts />
       {undo && (
         <div role="status" className="undoDelivery">
@@ -2841,7 +2900,7 @@ function Deliveries({ real, update, busy }) {
           <button
             className="pill"
             disabled={busy}
-            onClick={() => saveDelivery(undo.item, undo.item.delivery)}
+            onClick={() => saveChange(undo.item, undo.item, null, true)}
           >
             Desfazer
           </button>
@@ -2911,8 +2970,8 @@ function Deliveries({ real, update, busy }) {
                       </button>
                     </>
                   )}
-                  <button disabled={busy} onClick={() => cancelDelivery(p)}>
-                    Cancelar entrega
+                  <button disabled={busy} onClick={() => askCancel(p)}>
+                    Cancelar venda
                   </button>
                   {post ? (
                     <button onClick={() => copy(d.address)}>
@@ -3152,11 +3211,12 @@ function Admin() {
                     <Deliveries
                       real={real}
                       busy={busy}
-                      update={(id, delivery) =>
+                      update={(next, restore) =>
                         run("save", {
                           ...s,
+                          restoreSaleId: restore ? next.id : undefined,
                           products: s.products.map((p) =>
-                            p.id === id ? { ...p, delivery } : p,
+                            p.id === next.id ? next : p,
                           ),
                         })
                       }
