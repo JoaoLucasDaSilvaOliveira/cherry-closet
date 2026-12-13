@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 :root {
+  -webkit-tap-highlight-color: transparent;
   --cherry: #a61e3d;
   --wine: #831730;
   --paper: #fffcf8;
