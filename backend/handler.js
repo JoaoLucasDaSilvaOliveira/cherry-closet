@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { checkDeliveries } from "../delivery.js";
 import { setup, subscribe, schedule, notify } from "./push.js";
 import {
@@ -163,6 +164,19 @@ export async function handle(
         checkDeliveries(body, prev);
         recordSales(body, prev);
         validate(body);
+        for (const campaign of body.events) {
+          const prior = prev.events.find((e) => e.id === campaign.id);
+          if (isDeepStrictEqual(prior, campaign)) continue;
+          if (
+            !body.products.some(
+              (p) => p.event === campaign.id && !p.sold && !p.demo,
+            )
+          )
+            return json(
+              { error: "Selecione pelo menos uma peça para a campanha." },
+              400,
+            );
+        }
       } catch {
         return json({ error: "Revise dados, datas e anúncios." }, 400);
       }

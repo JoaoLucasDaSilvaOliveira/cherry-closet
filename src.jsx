@@ -1807,6 +1807,8 @@ function Editor({ kind, item, s, save, back, busy }) {
       !confirm("Excluir “" + d.name + "”? Esta ação não pode ser desfeita.")
     )
       return;
+    if (!remove && emptyCampaign)
+      return notice("Selecione pelo menos uma peça.");
     if (!product && !event) return save({ ...s, ...d });
     const list = s[kind].filter((x) => x.id !== d.id);
     if (!remove) {
@@ -1842,10 +1844,9 @@ function Editor({ kind, item, s, save, back, busy }) {
       save({ ...s, events: list, products });
     }
   }
-  const cover =
-    s.products.find((p) => ids.includes(p.id) && !p.sold)?.photos[0] ||
-    s.covers[0] ||
-    "/ig0.webp";
+  const eligible = event ? s.products.filter((p) => !p.demo && !p.sold) : [];
+  const selected = eligible.filter((p) => ids.includes(p.id));
+  const emptyCampaign = event && !selected.length;
   const current = product && display(d, s.events);
   const campaign = s.events.find(
     (e) => e.id === d.event && phase(e) !== "Encerrado",
@@ -2074,37 +2075,36 @@ function Editor({ kind, item, s, save, back, busy }) {
           <button
             type="button"
             className="pill"
-            disabled={!d.start || !d.name}
+            disabled={emptyCampaign || !d.start || !d.name.trim()}
             onClick={() => design(true)}
           >
             <Camera /> Criar story da campanha
           </button>
-          <h3>Peças selecionadas ({ids.length})</h3>
+          <h3>Peças selecionadas ({selected.length})</h3>
           <p>
-            Cada peça participa de uma campanha por vez. Selecionar transfere a
-            peça para esta campanha.
+            Selecione pelo menos uma peça para criar o story ou salvar. Cada
+            peça participa de uma campanha por vez. Selecionar transfere a peça
+            para esta campanha.
           </p>
-          {s.products
-            .filter((p) => !p.demo && !p.sold)
-            .map((p) => (
-              <label className="check" key={p.id}>
-                <input
-                  type="checkbox"
-                  checked={ids.includes(p.id)}
-                  onChange={(e) =>
-                    select(
-                      e.target.checked
-                        ? [...ids, p.id]
-                        : ids.filter((x) => x !== p.id),
-                    )
-                  }
-                />
-                {p.name}{" "}
-                {p.event &&
-                  p.event !== d.id &&
-                  " • " + s.events.find((x) => x.id === p.event)?.name}
-              </label>
-            ))}
+          {eligible.map((p) => (
+            <label className="check" key={p.id}>
+              <input
+                type="checkbox"
+                checked={ids.includes(p.id)}
+                onChange={(e) =>
+                  select(
+                    e.target.checked
+                      ? [...ids, p.id]
+                      : ids.filter((x) => x !== p.id),
+                  )
+                }
+              />
+              {p.name}{" "}
+              {p.event &&
+                p.event !== d.id &&
+                " • " + s.events.find((x) => x.id === p.event)?.name}
+            </label>
+          ))}
         </>
       )}
       {kind === "shop" && (
@@ -2180,21 +2180,14 @@ function Editor({ kind, item, s, save, back, busy }) {
           <Links links={d.links} set={(l) => put("links", l)} />
         </>
       )}
-      {studio && (
+      {studio && !emptyCampaign && (
         <Studio
           p={
             product
               ? current
               : {
                   ...d,
-                  photos: [
-                    ...new Set([
-                      cover,
-                      ...s.products
-                        .filter((x) => ids.includes(x.id) && !x.sold)
-                        .flatMap((x) => x.photos),
-                    ]),
-                  ],
+                  photos: [...new Set(selected.flatMap((p) => p.photos))],
                 }
           }
           e={product ? campaign : d}
@@ -2203,7 +2196,10 @@ function Editor({ kind, item, s, save, back, busy }) {
       )}
       {post && <Post p={current} close={() => caption(false)} />}
       <div className="row savebar">
-        <button className="primary" disabled={busy || uploading}>
+        <button
+          className="primary"
+          disabled={busy || uploading || emptyCampaign}
+        >
           {busy ? "Salvando…" : "Salvar"}
         </button>
         {Array.isArray(s[kind]) && s[kind].some((x) => x.id === d.id) && (

@@ -94,7 +94,19 @@ try {
   await click("Campanhas");
   await click("Nova campanha");
   await fill("Nome da campanha", "Drop de primavera");
-  await p.locator(".check").first().click();
+  const storyButton = p.getByRole("button", {
+    name: "Criar story da campanha",
+  });
+  const saveCampaign = p.getByRole("button", { name: "Salvar", exact: true });
+  const firstPiece = p.locator(".check").first();
+  assert.ok(await storyButton.isDisabled());
+  assert.ok(await saveCampaign.isDisabled());
+  await firstPiece.click();
+  assert.ok(await storyButton.isEnabled());
+  await firstPiece.click();
+  assert.ok(await storyButton.isDisabled());
+  assert.ok(await saveCampaign.isDisabled());
+  await firstPiece.click();
   await click("Salvar");
   await click("Editar");
   assert.equal(
