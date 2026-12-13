@@ -189,27 +189,32 @@ export function recordSales(next, previous, now = Date.now()) {
       throw Error("Data de venda inválida");
   }
 }
-const yearMonth = new Intl.DateTimeFormat("pt-BR", {
+const brasiliaDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "America/Sao_Paulo",
   year: "numeric",
   month: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
 });
-export function monthOf(sale) {
-  if (!sale.soldAt) return "unknown";
-  return yearMonth.format(sale.soldAt).split("/").reverse().join("-");
-}
-export function salesReport(products, month) {
-  const all = products
-    .filter((p) => p.sold)
+export function salesReport(
+  products,
+  { start = "", end = "" } = {},
+  now = Date.now(),
+) {
+  const until = end || brasiliaDate.format(now);
+  const sales = products
+    .filter((p) => {
+      if (!p.sold) return false;
+      if (!start && !end) return true;
+      if (!p.soldAt) return false;
+      const day = brasiliaDate.format(p.soldAt);
+      return day >= start && day <= until;
+    })
     .sort((a, b) => (b.soldAt || 0) - (a.soldAt || 0));
-  const months = [...new Set(all.map(monthOf))];
-  const sales = all.filter((p) => month === "all" || monthOf(p) === month);
   const confirmed = sales.filter((p) => Number.isFinite(p.received));
   const sum = (k) =>
     confirmed.reduce((n, p) => n + Math.round(p[k] * 100), 0) / 100;
   return {
     sales,
-    months,
     count: confirmed.length,
     received: sum("received"),
     cost: sum("cost"),

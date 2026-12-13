@@ -205,11 +205,22 @@ try {
   await click("Financeiro");
   await p.locator(".balance strong").getByText(/45,00/).waitFor();
   assert.equal(await p.locator(".sale").count(), 4);
-  await p.getByRole("button", { name: /Período de vendas/ }).click();
-  await click("abril de 2025");
+  await fill("Data de início", "2025-04-12");
+  assert.equal(await p.locator(".sale").count(), 4);
+  await click("Pesquisar");
   assert.equal(await p.locator(".sale").count(), 1);
-  await p.getByRole("button", { name: /Período de vendas/ }).click();
-  await click("Todos os meses");
+  await fill("Data de fim", "2025-04-11");
+  assert.ok(await p.getByRole("button", { name: "Pesquisar" }).isDisabled());
+  await fill("Data de fim", "2025-04-12");
+  await click("Pesquisar");
+  assert.equal(await p.locator(".sale").count(), 1);
+  await fill("Data de início", "");
+  await fill("Data de fim", "2025-04-11");
+  await click("Pesquisar");
+  await p.getByText("Nenhuma venda neste período.").waitFor();
+  await fill("Data de fim", "");
+  await click("Pesquisar");
+  assert.equal(await p.locator(".sale").count(), 4);
   await p
     .locator(".sale")
     .filter({ hasText: "Registrar recebimento" })

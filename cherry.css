@@ -1020,3 +1020,37 @@ footer .logo {
     font-size: 14px;
   }
 }
+.admin .salesPeriod {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin .salesPeriod label,
+.admin .salesPeriod input {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+}
+.admin .salesPeriod input {
+  margin-top: 6px;
+  padding-inline: 8px;
+}
+.salesPeriod > div,
+.salesPeriod [role="alert"] {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 10px;
+  color: var(--wine);
+}
+.admin .salesPeriod .primary {
+  margin: 0;
+  flex: 1;
+}
+@media (max-width: 370px) {
+  .admin .salesPeriod {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin .salesPeriod button {
+    padding-inline: 10px;
+  }
+}

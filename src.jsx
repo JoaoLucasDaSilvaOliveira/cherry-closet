@@ -171,39 +171,70 @@ function Group({ floating = false }) {
     </a>
   );
 }
-function Finance({ real, edit, month, choose }) {
-  const { sales, months, count, received, cost } = salesReport(real, month);
+const emptyRange = { start: "", end: "" };
+function Finance({ real, edit, period, apply }) {
+  const [draft, setDraft] = state(period);
+  const { sales, count, received, cost } = salesReport(real, period);
   const pending = sales.length - count;
-  const today = new Date(Date.now() - 10800000);
-  const recent = Array.from({ length: 12 }, (_, i) =>
-    new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1))
-      .toISOString()
-      .slice(0, 7),
-  );
-  const options = [
-    ...new Set([...months, ...recent, ...(month === "all" ? [] : [month])]),
-  ]
-    .sort()
-    .reverse();
-
-  const label = (m) =>
-    m === "unknown"
-      ? "Sem data"
-      : new Date(m + "-15T12:00:00Z").toLocaleDateString("pt-BR", {
-          month: "long",
-          year: "numeric",
-        });
+  const inverted = draft.start && draft.end && draft.start > draft.end;
+  const formatDay = (day) => day.split("-").reverse().join("/");
+  const summary = period.start
+    ? "De " +
+      formatDay(period.start) +
+      " até " +
+      (period.end ? formatDay(period.end) : "hoje")
+    : period.end
+      ? "Até " + formatDay(period.end)
+      : "Todas as vendas";
   return (
     <section className="finance">
-      <Picker
-        title="Período de vendas"
-        value={month}
-        options={[
-          ["all", "Todos os meses"],
-          ...options.map((m) => [m, label(m)]),
-        ]}
-        onPick={choose}
-      />
+      <form
+        className="salesPeriod"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!inverted) apply(draft);
+        }}
+      >
+        <label>
+          Data de início
+          <input
+            type="date"
+            value={draft.start}
+            onChange={(e) => setDraft({ ...draft, start: e.target.value })}
+          />
+        </label>
+        <label>
+          Data de fim
+          <input
+            type="date"
+            value={draft.end}
+            onChange={(e) => setDraft({ ...draft, end: e.target.value })}
+          />
+        </label>
+        {inverted && (
+          <span role="alert">
+            A data de fim precisa ser igual ou posterior à data de início.
+          </span>
+        )}
+        <div>
+          <button
+            type="button"
+            className="pill"
+            onClick={() => {
+              setDraft(emptyRange);
+              apply(emptyRange);
+            }}
+          >
+            Limpar datas
+          </button>
+          <button className="primary" disabled={!!inverted}>
+            <Search /> Pesquisar
+          </button>
+        </div>
+      </form>
+      <p className="hint" aria-live="polite">
+        {summary} · Horário de Brasília
+      </p>
       <div className="balance">
         <div>
           Resultado <strong>{money(received - cost)}</strong>
@@ -2901,7 +2932,7 @@ function Admin() {
       window.removeEventListener("online", refresh);
     };
   }, []);
-  const [month, chooseMonth] = state("all");
+  const [period, applyPeriod] = state(emptyRange);
   const tabs = [Shirt, CalendarDays, Wallet, Truck, ShopIcon];
   const [s, set] = state(),
     [edit, change] = state(),
@@ -3063,8 +3094,8 @@ function Admin() {
                     <Finance
                       real={real}
                       edit={start}
-                      month={month}
-                      choose={chooseMonth}
+                      period={period}
+                      apply={applyPeriod}
                     />
                   ) : tab === "Loja e bio" ? (
                     <>

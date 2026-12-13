@@ -59,7 +59,7 @@ test("importação preserva reservas e vendas sem anúncios de compra", () => {
   );
 });
 import { recordSales, salesReport } from "./shop.js";
-test("financeiro por mês em Brasília, virada do ano e vendas antigas", () => {
+test("financeiro por intervalo em Brasília, virada do ano e vendas antigas", () => {
   const past = { id: "old", sold: true, cost: 0 };
   const old = { products: [past] };
   const next = {
@@ -70,16 +70,28 @@ test("financeiro por mês em Brasília, virada do ano e vendas antigas", () => {
         sold: true,
         cost: 3,
         received: 9,
-        soldAt: Date.parse("2026-01-01T02:59Z"),
+        soldAt: Date.parse("2026-01-01T02:59:59.999Z"),
       },
       { id: "b", sold: true, received: 7, cost: 2 },
     ],
   };
   recordSales(next, old, Date.parse("2026-01-01T03:00Z"));
-  assert.equal(salesReport(next.products, "2025-12").received, 9);
-  assert.equal(salesReport(next.products, "2026-01").cost, 2);
-  assert.equal(salesReport(next.products, "unknown").sales.length, 1);
-  assert.equal(salesReport(next.products, "all").received, 16);
+  const report = (range) =>
+    salesReport(next.products, range, Date.parse("2026-01-01T12:00Z"));
+  assert.equal(report({ end: "2025-12-31" }).received, 9);
+  assert.equal(report({ start: "2026-01-01" }).cost, 2);
+  assert.equal(report({ start: "2025-12-31", end: "2025-12-31" }).received, 9);
+  assert.equal(
+    report({ start: "2025-12-31", end: "2026-01-01" }).sales.length,
+    2,
+  );
+  assert.equal(report({}).sales.length, 3);
+  assert.equal(report({}).received, 16);
+  next.products.push({
+    ...next.products[2],
+    soldAt: Date.parse("2026-01-02T03:00Z"),
+  });
+  assert.equal(report({ start: "2026-01-01" }).received, 7);
 });
 
 import { checkDeliveries, reminders } from "./delivery.js";
@@ -176,7 +188,7 @@ test("cancelar e restaurar afeta lembretes sem remover venda", () => {
   };
   checkDeliveries({ products: [cancelled] }, { products: [sold] });
   assert.deepEqual(reminders([cancelled], 1), []);
-  assert.equal(salesReport([cancelled], "all").received, 40);
+  assert.equal(salesReport([cancelled]).received, 40);
   checkDeliveries({ products: [sold] }, { products: [cancelled] });
   assert.ok(reminders([sold], 1).length > 0);
 });
