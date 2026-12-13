@@ -55,6 +55,7 @@ const date = (x) =>
   });
 const insta = "https://www.instagram.com/icherrycloset/";
 const [_, route, id] = location.pathname.split("/");
+const campaigns = route === "drops" || route === "evento";
 if (route === "admin" && "serviceWorker" in navigator)
   navigator.serviceWorker
     .register("/sw.js", { scope: "/admin" })
@@ -984,7 +985,7 @@ function Header({ open, count }) {
       <a className={route === "descobrir" ? "current" : ""} href="/descobrir">
         Garimpo rápido
       </a>
-      <a className={route === "drops" ? "current" : ""} href="/drops">
+      <a className={campaigns ? "current" : ""} href="/drops">
         Drops e promos
       </a>
       <a className={route === "vendidas" ? "current" : ""} href="/vendidas">
@@ -1087,7 +1088,7 @@ function Hero({ e, now, covers }) {
             <p>Brechó online de peças novas e garimpos Y2K.</p>
           )}
           <div className="heroLinks">
-            <a className="primary" href={e ? "/evento/" + e.id : "#closet"}>
+            <a className="primary" href={e ? "/drops" : "#closet"}>
               {e ? "Ver " + e.type.toLowerCase() : "Explorar garimpos"}
               {e ? <ArrowUpRight /> : <ArrowDown />}
             </a>
@@ -1421,7 +1422,14 @@ function Store() {
         <Footer />
       </>
     );
-  const event = s.events.find((e) => e.id === id),
+  const event =
+      route === "drops"
+        ? s.events[0]
+        : route === "evento"
+          ? s.events.find((e) => e.id === id)
+          : undefined,
+    waiting = event && event.start > now,
+    showCollection = !campaigns || (event && !waiting),
     fav = route === "favoritos",
     sold = route === "vendidas",
     home = !route && !q;
@@ -1430,7 +1438,7 @@ function Store() {
       ? favs.includes(p.id)
       : sold
         ? p.sold
-        : !p.sold && (route !== "evento" || p.event === id),
+        : !p.sold && (!campaigns || (event && p.event === event.id)),
   );
   const results = all.filter(
     (p) =>
@@ -1471,43 +1479,30 @@ function Store() {
           p={s.products.find((p) => p.id === id)}
           {...{ s, favs, toggle }}
         />
-      ) : route === "drops" ? (
-        <main className="wrap narrow">
-          <h2>Drops e promos</h2>
-          {s.events.map((e) => (
-            <a className="event" href={"/evento/" + e.id} key={e.id}>
-              <h3>
-                {e.name} {e.discount > 0 && " • " + e.discount + "% OFF"}
-              </h3>
-              {date(e.start)} (Brasília)
-              <p>
-                <When e={e} now={now} />
-              </p>
-            </a>
-          ))}
-          {!s.events.length && (
-            <p>
-              Sem eventos agendados. Acompanhe os próximos garimpos no{" "}
-              <a href={insta}>
-                <u>Instagram</u>
-              </a>
-              .
-            </p>
-          )}
-          <a className="primary" href="/#closet">
-            Ver peças
-          </a>
-        </main>
       ) : (
         <main id="closet" className="wrap collection">
+          {campaigns && s.events.length > 1 && (
+            <nav aria-label="Escolher campanha" className="campaignChoices">
+              {s.events.map((e) => (
+                <a
+                  key={e.id}
+                  className="pill"
+                  aria-current={event?.id === e.id ? "page" : undefined}
+                  href={"/evento/" + e.id}
+                >
+                  {e.name} · {phase(e, now)}
+                </a>
+              ))}
+            </nav>
+          )}
           <div className="heading">
             <h2>
               {fav
                 ? "Favoritos"
                 : sold
                   ? "Já encontraram um lar"
-                  : route === "evento"
-                    ? event?.name || "Evento indisponível"
+                  : campaigns
+                    ? event?.name || "Drops e promos"
                     : q
                       ? "Busca por “" + q + "”"
                       : "Garimpos"}{" "}
@@ -1515,32 +1510,55 @@ function Store() {
                 <Heart />
               </i>
             </h2>
-            <div className="row">
-              <button className="pill" onClick={() => open("filters")}>
-                <SlidersHorizontal /> Filtros {active || ""}
-              </button>
-              <Picker
-                compact
-                title="Ordenar"
-                value={sort}
-                onPick={order}
-                options={["Recentes", "Menor preço", "Maior preço"]}
-              />
-            </div>
+            {showCollection && (
+              <div className="row">
+                <button className="pill" onClick={() => open("filters")}>
+                  <SlidersHorizontal /> Filtros {active || ""}
+                </button>
+                <Picker
+                  compact
+                  title="Ordenar"
+                  value={sort}
+                  onPick={order}
+                  options={["Recentes", "Menor preço", "Maior preço"]}
+                />
+              </div>
+            )}
           </div>
           {event && (
             <div className="event">
               {event.type} • {date(event.start)} (Brasília){" "}
               {event.discount > 0 && " • " + event.discount + "% OFF"}
-              <p>{event.description}</p>
-              <Clock /> <When e={event} now={now} />
+              {event.description && <p>{event.description}</p>}
+              <div className="campaignTime">
+                <Clock /> <When e={event} now={now} />
+              </div>
+              {waiting && (
+                <p className="campaignHint">
+                  {event.type === "Drop"
+                    ? "As peças deste drop vão aparecer aqui assim que ele começar."
+                    : "As peças com desconto vão aparecer aqui quando a promoção começar."}
+                </p>
+              )}
             </div>
           )}
-          {route === "evento" && (!event || event.start > now) ? (
-            <a className="primary" href="/#closet">
-              Explorar o closet
-            </a>
-          ) : (
+          {campaigns && !event && (
+            <div className="event">
+              {route === "evento"
+                ? "Esta campanha não está mais disponível."
+                : "Nenhum drop ou promoção agendado no momento."}{" "}
+              {s.events.length ? (
+                <a href="/drops">
+                  <u>Ver campanhas disponíveis</u>
+                </a>
+              ) : (
+                <a href={insta}>
+                  <u>Acompanhar novidades no Instagram</u>
+                </a>
+              )}
+            </div>
+          )}
+          {showCollection && (
             <>
               <div className="cats">
                 {[
@@ -1589,7 +1607,9 @@ function Store() {
                   <p>
                     {fav && !all.length
                       ? "Toque no coração das peças para guardá-las aqui."
-                      : "Nenhuma peça por aqui ainda."}
+                      : campaigns && !all.length
+                        ? "Todas as peças desta campanha já foram vendidas."
+                        : "Nenhuma peça por aqui ainda."}
                   </p>
                   {active || q || cat !== "Todas" ? (
                     <button className="pill" onClick={reset}>

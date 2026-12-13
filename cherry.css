@@ -849,3 +849,24 @@ footer .logo {
     justify-content: center;
   }
 }
+.campaignChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.campaignChoices a[aria-current="page"] {
+  background: var(--wine);
+  color: white;
+}
+.campaignTime {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--wine);
+  font-weight: 600;
+}
+.campaignHint {
+  margin: 10px 0 0;
+}

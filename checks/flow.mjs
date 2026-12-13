@@ -115,6 +115,19 @@ try {
     ).length,
     0,
   );
+  await goto("/");
+  await click("Ver drop");
+  await p.locator(".campaignHint").waitFor();
+  assert.equal(p.url(), base + "/drops");
+  assert.equal(await p.locator("main button, main article, main a").count(), 0);
+  await goto("/");
+  await p.getByRole("button", { name: "Menu", exact: true }).click();
+  await p.locator("#menu a[href='/drops']").click();
+  await p.locator(".campaignHint").waitFor();
+  assert.equal(p.url(), base + "/drops");
+  await goto("/admin");
+  await click("Campanhas");
+  await click("Editar");
   await fill("Início", "2026-01-01T12:00");
   await fill("Desconto", "20");
   await click("Salvar");
@@ -124,6 +137,9 @@ try {
   await p.locator(".preview img").waitFor();
   await click("Baixar story");
   await (await campaignStory).saveAs(join(tmp, "evento.png"));
+  await goto("/drops");
+  await p.locator("article").first().waitFor();
+  assert.equal(await p.locator("article").count(), 1);
   await goto("/bio");
   await p.locator('a[href^="/evento"]').click();
   await p.locator("article .love").click();
