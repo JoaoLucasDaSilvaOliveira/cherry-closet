@@ -237,6 +237,31 @@ try {
   await fill("Data de fim", "2025-04-11");
   assert.ok(await p.getByRole("button", { name: "Pesquisar" }).isDisabled());
   await fill("Data de fim", "2025-04-12");
+  for (const width of [320, 375, 390]) {
+    await p.setViewportSize({ width, height: 844 });
+    const dates = p.locator(".salesPeriod .dateDisplay");
+    assert.deepEqual(
+      await dates
+        .allTextContents()
+        .then((values) => values.map((value) => value.trim())),
+      ["12/04/2025", "12/04/2025"],
+    );
+    assert.ok(
+      await dates.evaluateAll(
+        (fields) =>
+          document.documentElement.scrollWidth === innerWidth &&
+          fields.every((field) => {
+            const rect = field.getBoundingClientRect();
+            return (
+              rect.left >= 0 &&
+              rect.right <= innerWidth &&
+              rect.height >= 44 &&
+              field.scrollWidth <= field.clientWidth
+            );
+          }),
+      ),
+    );
+  }
   await click("Pesquisar");
   assert.equal(await p.locator(".sale").count(), 1);
   await fill("Data de início", "");

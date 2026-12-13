@@ -172,12 +172,32 @@ function Group({ floating = false }) {
   );
 }
 const emptyRange = { start: "", end: "" };
+const formatDay = (day) => day.split("-").reverse().join("/");
+
+function SalesDate({ label, value, onChange }) {
+  return (
+    <label>
+      {label}
+      <span className="dateBox">
+        <span className="dateDisplay" aria-hidden="true">
+          <CalendarDays /> {value ? formatDay(value) : "dd/mm/aaaa"}
+        </span>
+        <input
+          type="date"
+          aria-label={label}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </span>
+    </label>
+  );
+}
+
 function Finance({ real, edit, period, apply }) {
   const [draft, setDraft] = state(period);
   const { sales, count, received, cost } = salesReport(real, period);
   const pending = sales.length - count;
   const inverted = draft.start && draft.end && draft.start > draft.end;
-  const formatDay = (day) => day.split("-").reverse().join("/");
   const summary = period.start
     ? "De " +
       formatDay(period.start) +
@@ -195,22 +215,16 @@ function Finance({ real, edit, period, apply }) {
           if (!inverted) apply(draft);
         }}
       >
-        <label>
-          Data de início
-          <input
-            type="date"
-            value={draft.start}
-            onChange={(e) => setDraft({ ...draft, start: e.target.value })}
-          />
-        </label>
-        <label>
-          Data de fim
-          <input
-            type="date"
-            value={draft.end}
-            onChange={(e) => setDraft({ ...draft, end: e.target.value })}
-          />
-        </label>
+        <SalesDate
+          label="Data de início"
+          value={draft.start}
+          onChange={(start) => setDraft({ ...draft, start })}
+        />
+        <SalesDate
+          label="Data de fim"
+          value={draft.end}
+          onChange={(end) => setDraft({ ...draft, end })}
+        />
         {inverted && (
           <span role="alert">
             A data de fim precisa ser igual ou posterior à data de início.

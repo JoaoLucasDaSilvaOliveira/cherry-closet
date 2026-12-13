@@ -6,6 +6,32 @@
   --ink: #462638;
   --edge: #efd6e4;
 }
+@media (max-width: 800px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-x: none;
+  }
+  #root {
+    width: 100%;
+    overflow-x: clip;
+  }
+  #root > main,
+  .grid article,
+  .sale div,
+  .record button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .collection .cats {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    overflow: visible;
+  }
+  .collection .cats .pill {
+    white-space: normal;
+    max-width: 100%;
+  }
+}
 #root {
   min-height: 100svh;
   display: flex;
@@ -1031,9 +1057,50 @@ footer .logo {
   min-width: 0;
   width: 100%;
 }
-.admin .salesPeriod input {
+.dateBox {
+  display: block;
+  position: relative;
   margin-top: 6px;
-  padding-inline: 8px;
+}
+.dateDisplay {
+  display: none;
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .dateDisplay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    background: white;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dateDisplay svg {
+    width: 18px;
+    color: var(--cherry);
+  }
+  .dateBox:focus-within {
+    outline: 2px solid var(--cherry);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+  .admin .dateBox input {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    padding: 0;
+    opacity: 0;
+  }
+  /* Keep native date segments visible during keyboard entry. */
+  @media (pointer: fine) {
+    .admin .dateBox input:focus-visible {
+      opacity: 1;
+      padding-inline: 4px;
+    }
+  }
 }
 .salesPeriod > div,
 .salesPeriod [role="alert"] {
