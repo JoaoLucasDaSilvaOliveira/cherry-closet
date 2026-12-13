@@ -228,6 +228,18 @@ try {
   await p.getByText("Entrar").waitFor();
   await goto("/bio");
   await p.getByText("Enjoei").waitFor();
+  await goto("/vendidas");
+  await p.locator("article").first().waitFor();
+  assert.equal(await p.locator(".heading button, .cats").count(), 0);
+  await p.locator("article a").first().click();
+  await p.locator(".crumb a").click();
+  await p.waitForURL(base + "/vendidas");
+  await p.locator(".closetReturn").click();
+  await p.waitForURL(base + "/#closet");
+  await goto("/favoritos");
+  await p.locator("article a").first().click();
+  await p.locator(".crumb a").click();
+  await p.waitForURL(base + "/favoritos");
   await goto("/descobrir");
   const swipe = p.locator(".discover .swipe");
   await swipe.waitFor();
@@ -236,6 +248,11 @@ try {
   await p.mouse.down();
   await p.mouse.move(b.x + 195, b.y + 90, { steps: 5 });
   await p.mouse.up();
+  const nextPiece = await p.locator(".swipeLink").getAttribute("href");
+  await p.locator(".swipeLink").click();
+  await p.locator(".crumb a").click();
+  await p.waitForURL(base + "/descobrir");
+  assert.equal(await p.locator(".swipeLink").getAttribute("href"), nextPiece);
   while (await swipe.count()) await click("Passar");
   await p.getByText("Seus favoritos").waitFor();
   assert.ok((await p.locator(".discover .line").count()) >= 2);
@@ -244,6 +261,8 @@ try {
     for (const path of [
       "/",
       "/bio",
+      "/vendidas",
+      "/favoritos",
       "/admin",
       "/peca/cherry-0",
       "/descobrir",

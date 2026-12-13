@@ -651,6 +651,8 @@ footer .logo {
   footer .logo {
     font-size: 21px;
   }
+}
+@media (max-width: 800px), (max-height: 480px) and (orientation: landscape) {
   #root:has(.playing) :is(.ribbon, footer) {
     display: none;
   }
@@ -710,17 +712,17 @@ footer .logo {
     min-height: 44px;
   }
 }
-@media (max-height: 480px) and (max-width: 800px) and (orientation: landscape) {
+@media (max-height: 480px) and (orientation: landscape) {
   #root .playing {
     display: grid;
     grid-template-columns: 36% 62%;
     max-width: 680px;
-    grid-template-rows: auto auto auto auto auto;
+    grid-template-rows: repeat(6, auto);
     align-content: center;
   }
   .playing .swipe {
     grid-column: 1;
-    grid-row: 1/6;
+    grid-row: 1/7;
     max-height: calc(100dvh - 90px);
     max-width: 100%;
     justify-self: center;
@@ -913,4 +915,18 @@ footer .logo {
 }
 .campaignCard:active {
   transform: scale(0.99);
+}
+.discover > .closetReturn {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto;
+  font-size: 0.93rem;
+  flex-shrink: 0;
+}
+.crumb {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.collection .heading + .grid {
+  margin-top: 18px;
 }

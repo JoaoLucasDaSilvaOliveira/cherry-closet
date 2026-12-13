@@ -744,9 +744,20 @@ function Fits({ p, products, change, favs, toggle }) {
     </section>
   );
 }
+function CatalogLink() {
+  return (
+    <a className="closetReturn" href="/#closet">
+      <ArrowLeft /> Ver todas as peças do closet
+    </a>
+  );
+}
+
 function Discover({ products, favs, toggle }) {
-  const [seen, set] = state([]),
+  const [seen, set] = state(history.state?.seen || []),
     [dx, move] = state(0);
+  effect(() => {
+    history.replaceState({ ...history.state, seen }, "");
+  }, [seen]);
   const start = useRef(null),
     face = useRef(null);
   const card = products.find(
@@ -844,6 +855,7 @@ function Discover({ products, favs, toggle }) {
               <Heart /> Favoritar
             </button>
           </div>
+          <CatalogLink />
         </>
       ) : (
         <>
@@ -862,9 +874,7 @@ function Discover({ products, favs, toggle }) {
               Garimpar de novo
             </button>
           )}
-          <a className="primary" href="/#closet">
-            Ver catálogo
-          </a>
+          <CatalogLink />
         </>
       )}
     </main>
@@ -947,7 +957,7 @@ function Bio({ s, now }) {
         </a>
       ))}
       <a className="primary" href="/#closet">
-        Ver todas as peças <ArrowUpRight />
+        Ver todas as peças do closet <ArrowUpRight />
       </a>
       <Group />
       {s.links.map((l, i) => (
@@ -981,7 +991,7 @@ function Header({ open, count }) {
       <a href="/" className={!route ? "current" : ""}>
         Início
       </a>
-      <a href="/#closet">Peças</a>
+      <a href="/#closet">Catálogo</a>
       <a className={route === "descobrir" ? "current" : ""} href="/descobrir">
         Garimpo rápido
       </a>
@@ -1186,6 +1196,50 @@ function ProductPhoto({ src, name, zoom = false }) {
     />
   );
 }
+function ProductReturn({ sold }) {
+  const previous = document.referrer && new URL(document.referrer);
+  const labels = {
+    "/favoritos": "Favoritos",
+    "/vendidas": "Vendidas",
+    "/descobrir": "Garimpo rápido",
+    "/": previous && previous.searchParams.has("q") ? "Busca" : "Catálogo",
+  };
+  let label;
+  if (previous.origin === location.origin) {
+    label = labels[previous.pathname];
+    if (/^\/evento\/[\w-]+$/.test(previous.pathname)) label = "Campanha";
+    if (
+      /^\/peca\/[\w-]+$/.test(previous.pathname) &&
+      previous.pathname !== location.pathname
+    )
+      label = "Peça anterior";
+  }
+  const fallback = sold ? "/vendidas" : "/#closet";
+  const href = label
+    ? previous.pathname +
+      previous.search +
+      (previous.pathname === "/" ? "#closet" : "")
+    : fallback;
+  function back(e) {
+    if (
+      !label ||
+      history.length < 2 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    )
+      return;
+    e.preventDefault();
+    history.back();
+  }
+  return (
+    <a href={href} onClick={back}>
+      <ArrowLeft />
+      {label || (sold ? "Vendidas" : "Catálogo")}
+    </a>
+  );
+}
 function Product({ p, favs, toggle, s }) {
   const [photo, set] = state(0),
     [zoom, show] = state(false);
@@ -1196,7 +1250,7 @@ function Product({ p, favs, toggle, s }) {
     return (
       <center>
         <h2>Peça indisponível</h2>
-        <a href="/#closet">Ver o closet</a>
+        <CatalogLink />
       </center>
     );
   const active = p.photos[photo] || p.photos[0];
@@ -1219,9 +1273,7 @@ function Product({ p, favs, toggle, s }) {
   return (
     <main className="wrap product">
       <div className="crumb">
-        <a href={p.sold ? "/vendidas" : "/#closet"}>
-          <ArrowLeft /> {p.sold ? "Vendidas" : "Garimpos"}
-        </a>
+        <ProductReturn sold={p.sold} />
         <ChevronRight />
         {p.category}
         <button aria-label="Copiar link" onClick={() => copy(location.href)}>
@@ -1282,7 +1334,7 @@ function Product({ p, favs, toggle, s }) {
           )}
           {p.sold ? (
             <a className="primary" href="/#closet">
-              Ver peças disponíveis <ArrowUpRight />
+              Ver todas as peças do closet <ArrowUpRight />
             </a>
           ) : p.demo ? (
             <p>Peça de demonstração.</p>
@@ -1348,12 +1400,19 @@ function Footer() {
 function Store() {
   const [s, set] = state(),
     [modal, open] = state(""),
-    [q, query] = state(new URLSearchParams(location.search).get("q") || ""),
-    [cat, choose] = state("Todas"),
-    [filters, filter] = state({}),
-    [sort, order] = state("Recentes"),
+    q = route ? "" : new URLSearchParams(location.search).get("q") || "",
+    [cat, choose] = state(history.state?.category || "Todas"),
+    [filters, filter] = state(history.state?.filters || {}),
+    [sort, order] = state(history.state?.sort || "Recentes"),
     [now, tick] = state(Date.now()),
     [err, error] = state(false);
+  effect(() => {
+    if (!route || route === "favoritos" || route === "evento")
+      history.replaceState(
+        { ...history.state, category: cat, filters, sort },
+        "",
+      );
+  }, [cat, filters, sort]);
   const hits = useSearch(q, s?.version);
   const [favs, save] = state(() => {
     try {
@@ -1444,6 +1503,7 @@ function Store() {
       (!filters.color || filters.color === p.color) &&
       (!filters.max || p.final <= +filters.max),
   );
+  if (sold) results.sort((a, b) => (b.soldAt || 0) - (a.soldAt || 0));
   if (hits) results.sort((a, b) => hits.indexOf(a.id) - hits.indexOf(b.id));
   if (sort !== "Recentes")
     results.sort(
@@ -1452,8 +1512,6 @@ function Store() {
   const reset = () => {
     filter({});
     choose("Todas");
-    query("");
-    history.replaceState({}, "", location.pathname);
   };
   const active = Object.values(filters).filter(Boolean).length;
   return (
@@ -1509,12 +1567,11 @@ function Store() {
           {!s.events.length && (
             <p>Nenhum drop ou promoção agendado no momento.</p>
           )}
-          <a className="closetReturn" href="/#closet">
-            <ArrowLeft /> Ver todas as peças do closet
-          </a>
+          <CatalogLink />
         </main>
       ) : (
         <main id="closet" className="wrap collection">
+          {(fav || sold || q) && <CatalogLink />}
           {campaigns && (
             <a className="closetReturn" href="/drops">
               <ArrowLeft /> Voltar para drops e promos
@@ -1535,7 +1592,7 @@ function Store() {
                 <Heart />
               </i>
             </h2>
-            {showCollection && (
+            {showCollection && !sold && all.length > 0 && (
               <div className="row">
                 <button className="pill" onClick={() => open("filters")}>
                   <SlidersHorizontal /> Filtros {active || ""}
@@ -1572,23 +1629,25 @@ function Store() {
           )}
           {showCollection && (
             <>
-              <div className="cats">
-                {[
-                  "Todas",
-                  ...(s.categories || categories).filter((c) =>
-                    all.some((p) => p.category === c),
-                  ),
-                ].map((c) => (
-                  <button
-                    key={c}
-                    className={"pill " + (cat === c ? "selected" : "")}
-                    aria-pressed={cat === c}
-                    onClick={() => choose(c)}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
+              {!sold && all.length > 0 && (
+                <div className="cats">
+                  {[
+                    "Todas",
+                    ...(s.categories || categories).filter((c) =>
+                      all.some((p) => p.category === c),
+                    ),
+                  ].map((c) => (
+                    <button
+                      key={c}
+                      className={"pill " + (cat === c ? "selected" : "")}
+                      aria-pressed={cat === c}
+                      onClick={() => choose(c)}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="grid">
                 {results.map((p) => (
                   <article key={p.id}>
@@ -1620,18 +1679,24 @@ function Store() {
                     {fav && !all.length
                       ? "Toque no coração das peças para guardá-las aqui."
                       : campaigns && !all.length
-                        ? "Todas as peças desta campanha já foram vendidas."
-                        : "Nenhuma peça por aqui ainda."}
+                        ? "Nenhuma peça disponível nesta campanha."
+                        : q
+                          ? "Nenhuma peça encontrada para esta busca."
+                          : sold
+                            ? "Ainda não há peças vendidas."
+                            : "Nenhuma peça por aqui ainda."}
                   </p>
-                  {active || q || cat !== "Todas" ? (
+                  {active || cat !== "Todas" ? (
                     <button className="pill" onClick={reset}>
                       Limpar filtros
                     </button>
-                  ) : (
-                    <a href="/" className="pill">
-                      Voltar ao início
-                    </a>
-                  )}
+                  ) : q ? (
+                    <button className="pill" onClick={() => open("search")}>
+                      Nova busca
+                    </button>
+                  ) : campaigns ? (
+                    <CatalogLink />
+                  ) : null}
                 </center>
               )}
             </>
@@ -1686,9 +1751,9 @@ function Store() {
                 />
               </label>
               <div className="row">
-                <button onClick={reset}>Limpar</button>
+                <button onClick={reset}>Limpar filtros</button>
                 <button className="primary" onClick={() => open("")}>
-                  Ver peças ({results.length})
+                  Ver resultados ({results.length})
                 </button>
               </div>
             </>
@@ -2673,7 +2738,7 @@ function Admin() {
                         <img src="/cherry.svg" alt="" />
                         <b>@icherrycloset</b>
                         <a href="/bio" target="_blank">
-                          Abrir bio <ArrowUpRight />
+                          Ver bio publicada <ArrowUpRight />
                         </a>
                         <button onClick={() => copy(location.origin + "/bio")}>
                           <Copy /> Copiar link
@@ -2807,7 +2872,7 @@ function Admin() {
                                       : money(display(x, s.events).final)}
                             </button>
                             <button
-                              aria-label="Copiar link"
+                              aria-label={"Copiar link de " + x.name}
                               onClick={() =>
                                 copy(
                                   location.origin +
