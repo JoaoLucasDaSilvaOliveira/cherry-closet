@@ -167,6 +167,17 @@ export async function handle(
         recordSales(body, prev, Date.now(), restoreId);
         validate(body);
         const previousProducts = new Map(prev.products.map((p) => [p.id, p]));
+        for (const product of body.products) {
+          const previous = previousProducts.get(product.id);
+          if (
+            product.links.some((link) => typeof link.hasFees !== "boolean") &&
+            !isDeepStrictEqual(product.links, previous?.links)
+          )
+            return json(
+              { error: "Informe se cada anúncio está sujeito a taxas." },
+              400,
+            );
+        }
         for (const drop of body.events.filter((e) => e.type === "Drop")) {
           const moved = body.products.some(
             (p) =>

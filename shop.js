@@ -201,6 +201,11 @@ export function validate(s) {
         ),
     );
     links(p.links);
+    check(
+      p.links.every(
+        (l) => l.hasFees === undefined || typeof l.hasFees === "boolean",
+      ),
+    );
     check(p.demo || p.sold || p.links.length);
   }
 }

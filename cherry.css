@@ -1213,3 +1213,34 @@ footer .logo {
   font-size: 0.9rem;
   min-height: 44px;
 }
+
+.linkFees {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 4px 0 16px;
+  min-width: 0;
+}
+.linkFees legend {
+  padding: 0 0 6px;
+}
+.admin .linkFees label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.admin .linkFees input {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  accent-color: var(--cherry);
+}
+.platformFee {
+  flex-basis: 100%;
+  text-align: right;
+  color: var(--wine);
+}

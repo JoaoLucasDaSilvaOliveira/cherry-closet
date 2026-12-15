@@ -1509,6 +1509,9 @@ function Product({ p, favs, toggle, s }) {
                       : "Ver anúncio"}
                     <ArrowUpRight />
                   </a>
+                  {l.hasFees === true && (
+                    <small className="platformFee">Sujeito a taxas</small>
+                  )}
                 </div>
               ))}
               <p className="hint">
@@ -1956,35 +1959,63 @@ async function story(photo, title, line, bottom, color, pattern) {
   ctx.fillText(bottom, 540, 1650, 820);
   return c.toDataURL();
 }
-function Links({ links, set }) {
+function Links({ links, set, fees = false }) {
   return (
     <div>
       {links.map((l, i) => (
-        <div className="line" key={i}>
-          {["label", "url"].map((k) => (
-            <input
-              key={k}
-              required
-              type={k === "url" ? "url" : "text"}
-              pattern={k === "url" ? "https://.+" : undefined}
-              value={l[k]}
-              placeholder={k === "label" ? "Plataforma" : "https://…"}
-              onChange={(e) =>
-                set(
-                  links.map((x, j) =>
-                    j === i ? { ...x, [k]: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-          ))}
-          <button
-            type="button"
-            aria-label="Remover link"
-            onClick={() => set(links.filter((x) => x !== l))}
-          >
-            <X />
-          </button>
+        <div key={i}>
+          <div className="line">
+            {["label", "url"].map((k) => (
+              <input
+                key={k}
+                required
+                type={k === "url" ? "url" : "text"}
+                pattern={k === "url" ? "https://.+" : undefined}
+                value={l[k]}
+                placeholder={k === "label" ? "Plataforma" : "https://…"}
+                onChange={(e) =>
+                  set(
+                    links.map((x, j) =>
+                      j === i ? { ...x, [k]: e.target.value } : x,
+                    ),
+                  )
+                }
+              />
+            ))}
+            <button
+              type="button"
+              aria-label="Remover link"
+              onClick={() => set(links.filter((x) => x !== l))}
+            >
+              <X />
+            </button>
+          </div>
+          {fees && (
+            <fieldset className="linkFees">
+              <legend>
+                Taxas no anúncio {i + 1}
+                {l.label && " · " + l.label}
+              </legend>
+              {[false, true].map((hasFees) => (
+                <label className="pill" key={String(hasFees)}>
+                  <input
+                    type="radio"
+                    name={`link-fees-${i}`}
+                    required
+                    checked={l.hasFees === hasFees}
+                    onChange={() =>
+                      set(
+                        links.map((link, j) =>
+                          i === j ? { ...link, hasFees } : link,
+                        ),
+                      )
+                    }
+                  />
+                  {hasFees ? "Sujeito a taxas" : "Sem taxas"}
+                </label>
+              ))}
+            </fieldset>
+          )}
         </div>
       ))}
       <button
@@ -2503,7 +2534,7 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
             </section>
           )}
           <h3>Anúncios da peça</h3>
-          <Links links={d.links} set={(l) => put("links", l)} />
+          <Links fees links={d.links} set={(l) => put("links", l)} />
           <h3>Disponibilidade</h3>
           <div
             className="statuses"
@@ -3141,7 +3172,7 @@ function CancelSaleDialog({ item, close, confirmSale, busy }) {
         {!restored.links.length && (
           <>
             <p>Adicione um anúncio para recolocar a peça no catálogo.</p>
-            <Links links={links} set={setLinks} />
+            <Links fees links={links} set={setLinks} />
           </>
         )}
         <div className="row">

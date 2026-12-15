@@ -78,7 +78,7 @@ try {
   await p.getByRole("button", { name: /Categoria •/ }).click();
   await p.locator("dialog[open]").getByText("Saias", { exact: true }).click();
   await p.getByRole("radio", { name: "Reservada" }).check();
-  assert.equal(await p.locator("input[type=radio]:checked").count(), 1);
+  assert.equal(await p.locator(".statuses input:checked").count(), 1);
   await p.getByRole("radio", { name: "Disponível" }).check();
   await fill("Tamanho", "P");
   await fill("Cor", "Azul");
@@ -91,6 +91,7 @@ try {
   await fill("Desconto da peça", "10");
   await p.getByText(/Preço atual.*90,00/).waitFor();
   await p.getByPlaceholder("https://…").fill("https://example.org/anuncio");
+  await p.getByRole("radio", { name: "Sujeito a taxas" }).check();
   await click("Criar story");
   await p.locator(".preview img").waitFor();
   await fill("Título", "Peça da semana");
@@ -114,6 +115,7 @@ try {
   await fill("Cor", "Rosa");
   await fill("Preço", "30");
   await p.getByPlaceholder("https://…").fill("https://example.org/segunda");
+  await p.getByRole("radio", { name: "Sem taxas" }).check();
   await click("Confirmar peça no drop");
   await p.getByText("Peças do drop (2)").waitFor();
   await click("Salvar");
@@ -220,6 +222,7 @@ try {
   await p.locator("article .love").click();
   await p.locator("article a").click();
   await p.getByText("Ver anúncio").waitFor();
+  assert.equal(await p.locator(".platformFee").innerText(), "Sujeito a taxas");
   assert.equal(
     await p.locator("a.primary").getAttribute("href"),
     "https://example.org/anuncio",
@@ -339,6 +342,7 @@ try {
     .click();
   await fill("Custo privado", "10");
   await fill("Valor recebido", "25");
+  await p.getByRole("radio", { name: "Sem taxas" }).check();
   await fill("Plataforma da venda", "Instagram");
   await click("Salvar");
   await p.locator(".balance strong").getByText(/60,00/).waitFor();
