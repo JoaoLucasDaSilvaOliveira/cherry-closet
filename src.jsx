@@ -1065,7 +1065,7 @@ function When({ e, now }) {
       {future
         ? "Começa em "
         : e.type === "Drop"
-          ? "Vai para o catálogo em "
+          ? "O drop termina em "
           : e.end
             ? "Termina em "
             : "No ar"}
