@@ -969,6 +969,7 @@ function Discover({ products, favs, toggle }) {
             }}
           >
             <img src={card.photos[0]} draggable="false" alt={card.name} />
+            {card.drop && <span className="dropBadge">Drop · {card.drop}</span>}
             {Math.abs(dx) > 30 && <b>{dx > 0 ? "Amei" : "Passar"}</b>}
           </div>
           <a className="swipeLink" href={"/peca/" + card.id}>
@@ -1061,7 +1062,13 @@ function When({ e, now }) {
     seconds = Math.ceil(((future ? e.start : e.end) - now) / 1000);
   return (
     <span>
-      {future ? "Começa em " : e.end ? "Termina em " : "No ar"}
+      {future
+        ? "Começa em "
+        : e.type === "Drop"
+          ? "Vai para o catálogo em "
+          : e.end
+            ? "Termina em "
+            : "No ar"}
       {seconds > 0 &&
         [
           Math.floor(seconds / 86400) + "d",
@@ -1429,6 +1436,11 @@ function Product({ p, favs, toggle, s }) {
           <div className="bowline">
             <Bow />
           </div>
+          {p.drop && (
+            <a className="pill" href={"/evento/" + p.event}>
+              Drop · {p.drop} <ChevronRight />
+            </a>
+          )}
           <h1>{p.name}</h1>
           <div className="cost">
             <Price p={p} />
@@ -1501,7 +1513,11 @@ function Product({ p, favs, toggle, s }) {
               </p>
             </>
           )}
-          <Fits p={p} products={s.products} {...{ favs, toggle }} />
+          <Fits
+            p={p}
+            products={s.products.filter((x) => !x.drop || x.event === p.event)}
+            {...{ favs, toggle }}
+          />
         </div>
       </div>
       {zoom && (
@@ -1621,7 +1637,7 @@ function Store() {
       ? favs.includes(p.id)
       : sold
         ? p.sold
-        : !p.sold && (!campaigns || (event && p.event === event.id)),
+        : !p.sold && (campaigns ? event && p.event === event.id : !p.drop),
   );
   const results = all.filter(
     (p) =>
@@ -1974,13 +1990,31 @@ function Links({ links, set }) {
     </div>
   );
 }
-function Editor({ kind, item, s, save, back, busy }) {
+function newPiece(s) {
+  return {
+    id: crypto.randomUUID(),
+    name: "",
+    category: (s.categories || categories)[0],
+    condition: "Excelente",
+    cost: 0,
+    photos: [],
+    links: [{ label: "Shopee", url: "" }],
+  };
+}
+
+function Editor({ kind, item, s, save, back, busy, nested = false }) {
   const product = kind === "products",
     event = kind === "events";
   const [studio, design] = state(false),
     [post, caption] = state(false);
   const [d, set] = state(item),
     [uploading, upload] = state(false);
+  const [draftProducts, stage] = state(s.products);
+  const [piece, editPiece] = state(null);
+  const drop = event && d.type === "Drop";
+  const existing = event && s.events.some((e) => e.id === item.id);
+  const day = 86400000;
+  const end = drop && d.end === undefined ? d.start + day : d.end;
   const [ids, select] = state(
     s.products.filter((p) => p.event === d.id).map((p) => p.id),
   );
@@ -2045,12 +2079,26 @@ function Editor({ kind, item, s, save, back, busy }) {
                 ? "A venda e a entrega também serão excluídas. Para cancelar só a entrega, use Entregas. "
                 : "") +
               "Esta ação não pode ser desfeita."
-          : "Excluir a campanha “" +
+          : drop
+            ? "Excluir o drop e publicar imediatamente suas peças no catálogo comum?"
+            : "Excluir a campanha “" +
               d.name +
               "”? As peças continuarão no catálogo.",
       )
     )
       return;
+    if (
+      remove &&
+      product &&
+      !nested &&
+      locked(item) &&
+      !s.products.some(
+        (p) => p.id !== item.id && p.event === item.event && !p.sold,
+      )
+    )
+      return notice(
+        "Esta é a última peça do drop. Edite ou exclua o drop em Campanhas.",
+      );
     if (!remove && invalidDiscount)
       return notice("Revise os descontos das peças.");
     if (!remove && emptyCampaign)
@@ -2059,7 +2107,11 @@ function Editor({ kind, item, s, save, back, busy }) {
     const list = s[kind].filter((x) => x.id !== d.id);
     if (!remove) {
       const i = s[kind].findIndex((x) => x.id === d.id);
-      list.splice(product && i >= 0 ? i : 0, 0, d);
+      list.splice(
+        product && i >= 0 ? i : 0,
+        0,
+        drop ? { ...d, end, discount: 0, perItem: false } : d,
+      );
     }
     if (product) {
       if (!remove && (!d.photos.length || (!d.sold && !d.links.length)))
@@ -2078,31 +2130,41 @@ function Editor({ kind, item, s, save, back, busy }) {
         demo: s.products.some((x) => !x.demo) && s.demo,
       });
     } else {
-      if (!remove && d.end && d.end <= d.start)
+      if (!remove && ((drop && !end) || (end && end <= d.start)))
         return notice("O fim precisa ser depois do início.");
-      const products = s.products.map((p) =>
-        !remove && ids.includes(p.id)
-          ? {
-              ...p,
-              event: d.id,
-              campaignOffer: d.perItem ? offers[p.id] : undefined,
-            }
-          : p.event === d.id
-            ? { ...p, event: "", campaignOffer: undefined }
-            : p,
+      const products = (drop && !remove ? draftProducts : s.products).map(
+        (p) =>
+          !remove && (drop ? p.event === d.id : ids.includes(p.id))
+            ? {
+                ...p,
+                event: d.id,
+                campaignOffer: d.perItem ? offers[p.id] : undefined,
+              }
+            : p.event === d.id
+              ? { ...p, event: "", campaignOffer: undefined }
+              : p,
       );
       save({ ...s, events: list, products });
     }
   }
-  const eligible = event ? s.products.filter((p) => !p.demo && !p.sold) : [];
+  const locked = (p) =>
+    s.events.some(
+      (e) => e.id === p.event && e.type === "Drop" && phase(e) !== "Encerrado",
+    );
+  const eligible = event
+    ? drop
+      ? draftProducts.filter((p) => p.event === d.id)
+      : s.products.filter((p) => !p.demo && !p.sold && !locked(p))
+    : [];
   const selected = eligible
-    .filter((p) => ids.includes(p.id))
+    .filter((p) => drop || ids.includes(p.id))
     .map((p) => ({ ...p, campaignOffer: offers[p.id] }));
   const previewEvent = event && {
     ...d,
+    end,
     highlights: campaignHighlights(d, selected),
   };
-  const emptyCampaign = event && !selected.length;
+  const emptyCampaign = event && !selected.some((p) => !p.sold);
   const current = product && display(d, s.events);
   const campaign = s.events.find(
     (e) => e.id === d.event && phase(e) !== "Encerrado",
@@ -2121,6 +2183,31 @@ function Editor({ kind, item, s, save, back, busy }) {
             d.price,
             campaign.type === "Promoção",
           )));
+  if (piece) {
+    const closePiece = () => {
+      editPiece(null);
+      scrollTo(0, 0);
+    };
+    return (
+      <Editor
+        key={piece.id}
+        nested
+        kind="products"
+        item={piece}
+        s={{
+          ...s,
+          products: draftProducts,
+          events: [{ ...d, end }, ...s.events.filter((e) => e.id !== d.id)],
+        }}
+        busy={busy}
+        back={closePiece}
+        save={(data) => {
+          stage(data.products);
+          closePiece();
+        }}
+      />
+    );
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -2132,7 +2219,8 @@ function Editor({ kind, item, s, save, back, busy }) {
         type="button"
         onClick={() => {
           if (
-            (JSON.stringify(d) === JSON.stringify(item) &&
+            (draftProducts === s.products &&
+              JSON.stringify(d) === JSON.stringify(item) &&
               (!event ||
                 !d.perItem ||
                 selected.every(
@@ -2225,22 +2313,28 @@ function Editor({ kind, item, s, save, back, busy }) {
           {field("description", "Descrição e detalhes", "area", {
             required: false,
           })}
-          <Picker
-            title="Campanha"
-            value={d.event || ""}
-            onPick={(v) =>
-              set({
-                ...d,
-                event: v,
-                campaignOffer:
-                  v === item.event ? item.campaignOffer : undefined,
-              })
-            }
-            options={[
-              ["", "Sem campanha"],
-              ...s.events.map((e) => [e.id, e.name + " • " + phase(e)]),
-            ]}
-          />
+          {nested || locked(d) ? (
+            <p className="hint">Drop · {campaign?.name || "Nova estreia"}</p>
+          ) : (
+            <Picker
+              title="Campanha"
+              value={d.event || ""}
+              onPick={(v) =>
+                set({
+                  ...d,
+                  event: v,
+                  campaignOffer:
+                    v === item.event ? item.campaignOffer : undefined,
+                })
+              }
+              options={[
+                ["", "Sem campanha"],
+                ...s.events
+                  .filter((e) => e.type === "Promoção" || e.id === d.event)
+                  .map((e) => [e.id, e.name + " • " + phase(e)]),
+              ]}
+            />
+          )}
           {!d.sold && (
             <section className="offerPanel">
               <Discount
@@ -2384,60 +2478,161 @@ function Editor({ kind, item, s, save, back, busy }) {
       {event && (
         <>
           {field("name", "Nome da campanha", "text", { maxLength: 44 })}
-          {field("type", "Tipo", ["Drop", "Promoção"])}
+          {existing ? (
+            <p>{d.type}</p>
+          ) : (
+            <Picker
+              title="Tipo"
+              value={d.type}
+              options={["Drop", "Promoção"]}
+              onPick={(type) => {
+                if (type === d.type) return;
+                if (
+                  draftProducts !== s.products &&
+                  !confirm("Descartar as peças em rascunho para trocar o tipo?")
+                )
+                  return;
+                stage(s.products);
+                select([]);
+                set({
+                  ...d,
+                  type,
+                  end: undefined,
+                  discount: 0,
+                  perItem: false,
+                });
+              }}
+            />
+          )}
           <p>
-            O drop esconde as peças até a abertura. A promoção mantém as peças
-            visíveis e aplica o desconto no início. Ajuste os preços nos
-            anúncios também.
+            {drop
+              ? "Cadastre as peças novas aqui. Na estreia, elas aparecem no drop e no Garimpo rápido. Ao fim do destaque, entram no catálogo."
+              : "A promoção mantém as peças visíveis e aplica o desconto no início. Ajuste os preços nos anúncios também."}
           </p>
           {field("description", "Texto para as clientes", "area", {
             required: false,
           })}
-          {field("start", "Início (Brasília)", "datetime-local")}
-          {field("end", "Fim opcional (Brasília)", "datetime-local", {
-            required: false,
-          })}
-          <section className="offerPanel">
-            <h3>Desconto da campanha</h3>
-            <div className="segments">
-              {["Todas as peças", "Por peça"].map((label, i) => (
+          {drop ? (
+            <>
+              {field("start", "Estreia (Brasília)", "datetime-local", {
+                onChange: (e) => {
+                  const start = parseDate(e.target.value);
+                  set({
+                    ...d,
+                    start,
+                    end: start
+                      ? start + (d.start ? end - d.start : day)
+                      : undefined,
+                  });
+                },
+              })}
+              <div className="segments">
+                {[1, 7].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    disabled={!d.start}
+                    aria-pressed={end - d.start === day * n}
+                    onClick={() => put("end", d.start + day * n)}
+                  >
+                    {n === 1 ? "1 dia" : "1 semana"}
+                  </button>
+                ))}
+              </div>
+              {field(
+                "end",
+                "Entrada no catálogo (Brasília)",
+                "datetime-local",
+                { value: localDate(end) },
+              )}
+              {end <= d.start && (
+                <p role="alert">
+                  A entrada no catálogo precisa ser depois da estreia.
+                </p>
+              )}
+              <h3>Peças do drop ({selected.length})</h3>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => {
+                  editPiece({ ...newPiece(s), event: d.id });
+                  scrollTo(0, 0);
+                }}
+              >
+                <Plus /> Nova peça do drop
+              </button>
+              <p className="hint">
+                Salve o drop para confirmar todas as peças.
+              </p>
+              {selected.map((p) => (
                 <button
-                  key={label}
                   type="button"
-                  aria-pressed={!!d.perItem === !!i}
-                  onClick={() =>
-                    set({ ...d, perItem: !!i, discount: d.discount ?? 0 })
-                  }
+                  className="dropPiece"
+                  key={p.id}
+                  onClick={() => {
+                    editPiece(p);
+                    scrollTo(0, 0);
+                  }}
                 >
-                  {label}
+                  <img src={p.photos[0]} alt="" />
+                  <span>
+                    {p.name}
+                    <br />
+                    {money(p.price)} · {p.size}
+                  </span>
+                  <ChevronRight />
                 </button>
               ))}
-            </div>
-            {!d.perItem && (
-              <Discount
-                label="Desconto"
-                offer={campaignOffer(d)}
-                change={(o) =>
-                  set({ ...d, unit: o.unit, discount: o.value ?? 0 })
-                }
-                required={d.type === "Promoção"}
-                price={
-                  selected.length
-                    ? Math.min(...selected.map((p) => p.price))
-                    : undefined
-                }
-              />
-            )}
-            <p>
-              {d.perItem
-                ? "Defina o desconto de cada peça selecionada abaixo. "
-                : ""}
-              Se a peça já tiver desconto, vale o maior dos dois.
-            </p>
-            {!invalidDiscount && campaignText(previewEvent) && (
-              <b>Na divulgação · {campaignText(previewEvent)}</b>
-            )}
-          </section>
+            </>
+          ) : (
+            <>
+              {field("start", "Início (Brasília)", "datetime-local")}
+              {field("end", "Fim opcional (Brasília)", "datetime-local", {
+                required: false,
+              })}
+              <section className="offerPanel">
+                <h3>Desconto da campanha</h3>
+                <div className="segments">
+                  {["Todas as peças", "Por peça"].map((label, i) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={!!d.perItem === !!i}
+                      onClick={() =>
+                        set({ ...d, perItem: !!i, discount: d.discount ?? 0 })
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {!d.perItem && (
+                  <Discount
+                    label="Desconto"
+                    offer={campaignOffer(d)}
+                    change={(o) =>
+                      set({ ...d, unit: o.unit, discount: o.value ?? 0 })
+                    }
+                    required={d.type === "Promoção"}
+                    price={
+                      selected.length
+                        ? Math.min(...selected.map((p) => p.price))
+                        : undefined
+                    }
+                  />
+                )}
+                <p>
+                  {d.perItem
+                    ? "Defina o desconto de cada peça selecionada abaixo. "
+                    : ""}
+                  Se a peça já tiver desconto, vale o maior dos dois.
+                </p>
+                {!invalidDiscount && campaignText(previewEvent) && (
+                  <b>Na divulgação · {campaignText(previewEvent)}</b>
+                )}
+              </section>
+            </>
+          )}
           <button
             type="button"
             className="pill"
@@ -2448,55 +2643,59 @@ function Editor({ kind, item, s, save, back, busy }) {
           >
             <Camera /> Criar story da campanha
           </button>
-          <h3>Peças selecionadas ({selected.length})</h3>
-          <p>
-            Selecione pelo menos uma peça para criar o story ou salvar. Cada
-            peça participa de uma campanha por vez. Selecionar transfere a peça
-            para esta campanha.
-          </p>
-          {eligible.map((p) => (
-            <div className="campaignPiece" key={p.id}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={ids.includes(p.id)}
-                  onChange={(e) =>
-                    select(
-                      e.target.checked
-                        ? [...ids, p.id]
-                        : ids.filter((x) => x !== p.id),
-                    )
-                  }
-                />
-                {p.name}{" "}
-                {p.event &&
-                  p.event !== d.id &&
-                  " • " + s.events.find((x) => x.id === p.event)?.name}
-              </label>
-              {ids.includes(p.id) && (
-                <div className="pieceOffer">
-                  {d.perItem && (
-                    <Discount
-                      label={"Desconto de " + p.name}
-                      price={p.price}
-                      offer={offers[p.id]}
-                      change={(o) => setOffers({ ...offers, [p.id]: o })}
-                      required={d.type === "Promoção"}
+          {!drop && (
+            <>
+              <h3>Peças selecionadas ({selected.length})</h3>
+              <p>
+                Selecione pelo menos uma peça para criar o story ou salvar. Cada
+                peça participa de uma campanha por vez. Selecionar transfere a
+                peça para esta campanha.
+              </p>
+              {eligible.map((p) => (
+                <div className="campaignPiece" key={p.id}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={ids.includes(p.id)}
+                      onChange={(e) =>
+                        select(
+                          e.target.checked
+                            ? [...ids, p.id]
+                            : ids.filter((x) => x !== p.id),
+                        )
+                      }
                     />
-                  )}
-                  <span>
-                    {money(p.price)} →{" "}
-                    <b>
-                      {money(
-                        priceFor({ ...p, campaignOffer: offers[p.id] }, d)
-                          .final,
+                    {p.name}{" "}
+                    {p.event &&
+                      p.event !== d.id &&
+                      " • " + s.events.find((x) => x.id === p.event)?.name}
+                  </label>
+                  {ids.includes(p.id) && (
+                    <div className="pieceOffer">
+                      {d.perItem && (
+                        <Discount
+                          label={"Desconto de " + p.name}
+                          price={p.price}
+                          offer={offers[p.id]}
+                          change={(o) => setOffers({ ...offers, [p.id]: o })}
+                          required={d.type === "Promoção"}
+                        />
                       )}
-                    </b>
-                  </span>
+                      <span>
+                        {money(p.price)} →{" "}
+                        <b>
+                          {money(
+                            priceFor({ ...p, campaignOffer: offers[p.id] }, d)
+                              .final,
+                          )}
+                        </b>
+                      </span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+              ))}
+            </>
+          )}
         </>
       )}
       {kind === "shop" && (
@@ -2592,7 +2791,7 @@ function Editor({ kind, item, s, save, back, busy }) {
           className="primary"
           disabled={busy || uploading || emptyCampaign || !!invalidDiscount}
         >
-          {busy ? "Salvando…" : "Salvar"}
+          {busy ? "Salvando…" : nested ? "Confirmar peça no drop" : "Salvar"}
         </button>
         {Array.isArray(s[kind]) && s[kind].some((x) => x.id === d.id) && (
           <button
@@ -2773,7 +2972,9 @@ function CancelSaleDialog({ item, close, confirmSale, busy }) {
         )}
         <p>
           A venda
-          {Number.isFinite(item.received) ? " de " + money(item.received) : ""}{" "}
+          {Number.isFinite(item.received)
+            ? " de " + money(item.received)
+            : ""}{" "}
           sairá do financeiro. A entrega, os dados da cliente e os lembretes
           serão removidos.
         </p>
@@ -3296,23 +3497,19 @@ function Admin() {
                       <button
                         className="primary"
                         onClick={() =>
-                          start({
-                            id: crypto.randomUUID(),
-                            name: "",
-                            ...(event
+                          start(
+                            event
                               ? {
+                                  id: crypto.randomUUID(),
+                                  name: "",
                                   type: "Drop",
-                                  start: Date.now() + 86400000,
+                                  start:
+                                    Math.floor(Date.now() / 60000) * 60000 +
+                                    86400000,
                                   discount: 0,
                                 }
-                              : {
-                                  category: (s.categories || categories)[0],
-                                  condition: "Excelente",
-                                  cost: 0,
-                                  photos: [],
-                                  links: [{ label: "Shopee", url: "" }],
-                                }),
-                          })
+                              : newPiece(s),
+                          )
                         }
                       >
                         <Plus /> {event ? "Nova campanha" : "Nova peça"}
@@ -3372,7 +3569,11 @@ function Admin() {
                               <b>{x.name}</b>
                               <br />
                               {event
-                                ? phase(x) + " • " + date(x.start)
+                                ? x.type +
+                                  " • " +
+                                  phase(x) +
+                                  " • " +
+                                  date(x.start)
                                 : x.sold
                                   ? "Vendida"
                                   : x.reserved

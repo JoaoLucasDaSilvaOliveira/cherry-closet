@@ -166,6 +166,20 @@ export async function handle(
         checkDeliveries(body, prev, restoreId);
         recordSales(body, prev, Date.now(), restoreId);
         validate(body);
+        const previousProducts = new Map(prev.products.map((p) => [p.id, p]));
+        for (const drop of body.events.filter((e) => e.type === "Drop")) {
+          const moved = body.products.some(
+            (p) =>
+              p.event === drop.id &&
+              previousProducts.has(p.id) &&
+              previousProducts.get(p.id).event !== drop.id,
+          );
+          if (moved)
+            return json(
+              { error: "Cadastre peças novas diretamente no drop." },
+              400,
+            );
+        }
         for (const campaign of body.events) {
           const prior = prev.events.find((e) => e.id === campaign.id);
           if (isDeepStrictEqual(prior, campaign)) continue;

@@ -19,10 +19,12 @@ const p = {
   links: [{ label: "Shopee", url: "https://example.org" }],
 };
 const shop = { ...initial, products: [p], events: [event] };
-test("drop abre no horário, encerra desconto e mantém peça disponível", () => {
+test("drop estreia no horário e depois libera a peça no catálogo", () => {
   validate(shop);
   assert.equal(catalog(shop, 99).products.length, 0);
-  assert.equal(catalog(shop, 100).products[0].final, 37.43);
+  assert.equal(catalog(shop, 100).products[0].final, 49.9);
+  assert.equal(catalog(shop, 100).products[0].drop, "Inverno");
+  assert.equal(catalog(shop, 200).products[0].drop, undefined);
   assert.equal(catalog(shop, 200).products[0].final, 49.9);
   assert.deepEqual(catalog(shop, 200).events, []);
 });

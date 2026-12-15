@@ -63,7 +63,16 @@ try {
   await click("Reservadas");
   assert.equal(await p.locator(".record").count(), 1);
   await click("Todas");
-  await click("Nova peça");
+  await click("Campanhas");
+  await click("Nova campanha");
+  await fill("Nome da campanha", "Drop de primavera");
+  const storyButton = p.getByRole("button", {
+    name: "Criar story da campanha",
+  });
+  const saveCampaign = p.getByRole("button", { name: "Salvar", exact: true });
+  assert.ok(await storyButton.isDisabled());
+  assert.ok(await saveCampaign.isDisabled());
+  await click("Nova peça do drop");
   await p.locator("input[type=file]").setInputFiles("public/ig2.webp");
   await fill("Nome da peça", "Saia de teste");
   await p.getByRole("button", { name: /Categoria •/ }).click();
@@ -94,25 +103,19 @@ try {
   await p.locator("dialog[open] textarea").waitFor();
   await p.locator("dialog[open] .close").click();
   await p.locator(".fitList button").first().click();
-  await click("Salvar");
-  await click("Editar");
-  await click("Voltar sem salvar");
-  await click("Campanhas");
-  await click("Nova campanha");
-  await fill("Nome da campanha", "Drop de primavera");
-  const storyButton = p.getByRole("button", {
-    name: "Criar story da campanha",
-  });
-  const saveCampaign = p.getByRole("button", { name: "Salvar", exact: true });
-  const firstPiece = p.locator(".check").first();
-  assert.ok(await storyButton.isDisabled());
-  assert.ok(await saveCampaign.isDisabled());
-  await firstPiece.click();
+  await click("Confirmar peça no drop");
+  await p.locator(".dropPiece").waitFor();
   assert.ok(await storyButton.isEnabled());
-  await firstPiece.click();
-  assert.ok(await storyButton.isDisabled());
-  assert.ok(await saveCampaign.isDisabled());
-  await firstPiece.click();
+  await click("1 semana");
+  await click("Nova peça do drop");
+  await p.locator("input[type=file]").setInputFiles("public/ig3.webp");
+  await fill("Nome da peça", "Segunda peça");
+  await fill("Tamanho", "M");
+  await fill("Cor", "Rosa");
+  await fill("Preço", "30");
+  await p.getByPlaceholder("https://…").fill("https://example.org/segunda");
+  await click("Confirmar peça no drop");
+  await p.getByText("Peças do drop (2)").waitFor();
   await click("Salvar");
   await click("Editar");
   assert.equal(
@@ -140,7 +143,46 @@ try {
   await goto("/admin");
   await click("Campanhas");
   await click("Editar");
+  const dateInput = (ms) => new Date(ms - 10800000).toISOString().slice(0, 16);
+  await p.getByText("Peças do drop (2)").waitFor();
+  await fill("Estreia", dateInput(Date.now() - 3600000));
+  await click("Salvar");
+  await click("Editar");
+  await goto("/");
+  await p.locator("article").first().waitFor();
+  assert.equal(
+    await p.locator("article").filter({ hasText: "Saia de teste" }).count(),
+    0,
+  );
+  await goto("/descobrir");
+  await p
+    .locator(".dropBadge")
+    .filter({ hasText: /Drop de primavera/ })
+    .waitFor();
+  await goto("/drops");
+  await click("Ver peças do drop");
+  await p.locator("article").filter({ hasText: "Saia de teste" }).waitFor();
+  await p.locator("article").filter({ hasText: "Segunda peça" }).waitFor();
+  await goto("/admin");
+  await click("Campanhas");
+  await click("Editar");
+  await fill("Entrada no catálogo", dateInput(Date.now() - 60000));
+  await click("Salvar");
+  await click("Editar");
+  await goto("/");
+  await p.locator("article").filter({ hasText: "Saia de teste" }).waitFor();
+  await p.locator("article").filter({ hasText: "Segunda peça" }).waitFor();
+  await goto("/admin");
+  await click("Campanhas");
+  await click("Nova campanha");
+  await p.getByRole("button", { name: /Tipo • Drop/ }).click();
+  await p
+    .locator("dialog[open]")
+    .getByText("Promoção", { exact: true })
+    .click();
+  await fill("Nome da campanha", "Promo de primavera");
   await fill("Início", "2026-01-01T12:00");
+  await p.locator(".check").filter({ hasText: "Saia de teste" }).click();
   await fill("Desconto", "20");
   await p.getByRole("button", { name: "Valor em reais" }).click();
   await p.getByText(/Na divulgação.*20,00/).waitFor();
@@ -155,7 +197,7 @@ try {
   await click("Baixar story");
   await (await campaignStory).saveAs(join(tmp, "evento.png"));
   await goto("/drops");
-  await click("Ver peças do drop");
+  await click("Ver peças da promoção");
   await p.locator("article").first().waitFor();
   assert.equal(await p.locator("article").count(), 1);
   await goto("/bio");
@@ -172,7 +214,11 @@ try {
   await goto("/favoritos");
   await p.locator("article").waitFor();
   await goto("/admin");
-  await click("Editar");
+  await p
+    .locator(".record")
+    .filter({ hasText: "Saia de teste" })
+    .getByText("Editar")
+    .click();
   await click("Vendida");
   await fill("Plataforma da venda", "Shopee");
   assert.ok(await p.getByLabel("Data da venda").inputValue());

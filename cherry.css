@@ -1152,3 +1152,35 @@ footer .logo {
 .unscheduled small {
   display: block;
 }
+
+.dropBadge {
+  position: absolute;
+  inset: auto auto 14px 14px;
+  max-width: calc(100% - 28px);
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--wine);
+  color: white;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.dropPiece {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 12px 0;
+  gap: 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--edge);
+}
+.dropPiece img {
+  width: 56px;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.dropPiece span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}

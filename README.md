@@ -40,11 +40,17 @@ No iPhone com iOS 16.4 ou superior, abra o painel pelo ícone da Tela de Início
 
 O envio usa Neon e Vercel Queues em produção. Configure CRON_SECRET como segredo aleatório na Vercel. O cron diário repõe as próximas 48 horas e o salvamento agenda os horários próximos. As chaves VAPID são geradas no Neon. O primeiro aviso sai às 8h ou duas horas antes para compromissos antecipados, quando couber no dia. O segundo sai uma hora antes. Cadastros tardios recebem o aviso aplicável enquanto a entrega ainda está pendente.
 
+## Drops
+
+Em Campanhas, abra Nova campanha e escolha Drop. Defina a estreia em horário de Brasília e a entrada no catálogo. O destaque dura um dia por padrão. Você pode escolher uma semana ou ajustar a data e a hora manualmente.
+
+Toque em Nova peça do drop, preencha a ficha e confirme. Repita para cada peça. Toque em Salvar na campanha para gravar o conjunto. Antes da estreia, a loja e a bio exibem a contagem regressiva. Durante o destaque, as peças ficam na página do drop e no Garimpo rápido. Quando o destaque acaba, elas entram automaticamente no catálogo.
+
 ## Descontos
 
 Na ficha de uma peça, informe o desconto e escolha % ou R$. Deixe o campo vazio para remover o desconto. Confira o preço final antes de salvar e atualize os anúncios nas plataformas de venda.
 
-Em Campanhas, escolha Todas as peças para aplicar um desconto geral ou Por peça para definir cada valor abaixo da peça selecionada. Promoções exigem desconto em cada peça. Em drops, ele é opcional.
+Em uma promoção, escolha Todas as peças para aplicar um desconto geral ou Por peça para definir cada valor abaixo da peça selecionada. Promoções exigem desconto em cada peça.
 
 A loja aplica a oferta que mais reduz o preço. Ao fim da campanha, volta a valer o desconto da ficha. A divulgação mostra o maior desconto efetivo por unidade entre as peças participantes ainda à venda.
 

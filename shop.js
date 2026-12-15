@@ -42,6 +42,7 @@ export function display(p, events, now = Date.now()) {
   return {
     ...p,
     event: state === "No ar" ? p.event : null,
+    drop: state === "No ar" && event.type === "Drop" ? event.name : undefined,
     hidden: state === "Em breve" && event.type === "Drop",
     ...priceFor(p, state === "No ar" ? event : null),
   };
@@ -131,7 +132,9 @@ export function validate(s) {
     check(
       ["Drop", "Promoção"].includes(e.type) &&
         Number.isFinite(e.start) &&
-        (!e.end || e.end > e.start) &&
+        (e.type === "Drop"
+          ? Number.isFinite(e.end) && e.end > e.start
+          : !e.end || e.end > e.start) &&
         (e.perItem === undefined || typeof e.perItem === "boolean") &&
         (e.perItem ||
           validOffer(campaignOffer(e), undefined, e.type === "Promoção")),

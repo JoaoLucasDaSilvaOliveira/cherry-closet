@@ -1,6 +1,7 @@
 const cents = (value) => Math.round(value * 100);
 
 export function campaignOffer(event, product = {}) {
+  if (event.type === "Drop") return undefined;
   return event.perItem
     ? product.campaignOffer
     : { unit: event.unit ?? "%", value: event.discount };
@@ -52,6 +53,7 @@ export function priceFor(product, event) {
 }
 
 export function campaignHighlights(event, products) {
+  if (event.type === "Drop") return [];
   const items = products.filter((p) => !p.sold && !p.demo);
   const prices = items.map((p) => priceFor(p, event));
   const maxima = [];
