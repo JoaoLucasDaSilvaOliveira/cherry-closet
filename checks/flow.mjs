@@ -166,6 +166,21 @@ try {
   await goto("/admin");
   await click("Campanhas");
   await click("Editar");
+  await click("Excluir drop");
+  await click("Excluir drop e peças");
+  await p.getByText("Confirmar exclusão permanente").waitFor();
+  await click("Cancelar");
+  await p
+    .locator(".dropRow")
+    .filter({ hasText: "Segunda peça" })
+    .getByText("Mover para o catálogo")
+    .click();
+  await click("Confirmar mudança");
+  await click("Editar");
+  await p.getByText("Peças do drop (1)").waitFor();
+  await click("Mover para o catálogo");
+  await p.getByText("Mover e excluir o drop").waitFor();
+  await click("Cancelar");
   await fill("Entrada no catálogo", dateInput(Date.now() - 60000));
   await click("Salvar");
   await click("Editar");

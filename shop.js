@@ -28,6 +28,41 @@ export const initial = {
   letter: "Bem-vinda ao painel da Cherry Closet!",
   products: pieces,
 };
+export function removeFromDrop(
+  shop,
+  dropId,
+  { pieceId, deletePieces = false } = {},
+) {
+  if (!shop.events.some((e) => e.id === dropId && e.type === "Drop"))
+    throw Error("Drop não encontrado.");
+  const members = shop.products.filter((p) => p.event === dropId);
+  if (pieceId && !members.some((p) => p.id === pieceId))
+    throw Error("Peça fora do drop.");
+  const removeDrop =
+    !pieceId || !members.some((p) => !p.sold && p.id !== pieceId);
+  const deleted = new Set(
+    !pieceId && deletePieces
+      ? members.filter((p) => !p.sold).map((p) => p.id)
+      : [],
+  );
+  const products = shop.products
+    .filter((p) => !deleted.has(p.id))
+    .map((p) => {
+      if (p.look?.some((id) => deleted.has(id)))
+        p = { ...p, look: p.look.filter((id) => !deleted.has(id)) };
+      if (p.event !== dropId || (!removeDrop && p.id !== pieceId)) return p;
+      const { event, campaignOffer, ...released } = p;
+      return released;
+    });
+  return {
+    ...shop,
+    products,
+    events: removeDrop
+      ? shop.events.filter((e) => e.id !== dropId)
+      : shop.events,
+  };
+}
+
 export function phase(e, now = Date.now()) {
   return now < e.start
     ? "Em breve"

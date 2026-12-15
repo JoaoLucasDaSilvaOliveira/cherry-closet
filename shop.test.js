@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initial, catalog, validate } from "./shop.js";
+import { initial, catalog, validate, removeFromDrop } from "./shop.js";
 const event = {
   id: "winter",
   name: "Inverno",
@@ -232,4 +232,45 @@ test("adiar mantém a venda e só reagendar reativa os lembretes", () => {
     [at + 86400000, at + 86400000],
   );
   assert.throws(() => checkDeliveries(state(postponed), state(p)));
+});
+
+test("retira uma peça do drop e encerra ao retirar a última", () => {
+  const other = { ...p, id: "second", reserved: true };
+  const first = removeFromDrop({ ...shop, products: [p, other] }, event.id, {
+    pieceId: p.id,
+  });
+  assert.deepEqual(
+    catalog(first, 99).products.map((x) => x.id),
+    [p.id],
+  );
+  assert.equal(first.events.length, 1);
+  const last = removeFromDrop(first, event.id, { pieceId: other.id });
+  assert.equal(last.events.length, 0);
+  assert.equal(last.products[1].reserved, true);
+  assert.equal(catalog(last, 99).products.length, 2);
+  validate(last);
+});
+test("excluir drop preserva vendas e limpa referências às peças excluídas", () => {
+  const sold = {
+    ...p,
+    id: "sold",
+    sold: true,
+    received: 40,
+    delivery: { customer: "Ana" },
+  };
+  const outside = { ...p, id: "outside", event: "", look: [p.id, sold.id] };
+  const data = { ...shop, products: [p, sold, outside] };
+  const kept = removeFromDrop(data, event.id);
+  assert.equal(kept.products.length, 3);
+  assert.equal(kept.events.length, 0);
+  const deleted = removeFromDrop(data, event.id, { deletePieces: true });
+  assert.equal(deleted.events.length, 0);
+  assert.deepEqual(
+    deleted.products.map((x) => x.id),
+    [sold.id, outside.id],
+  );
+  assert.deepEqual(deleted.products[1].look, [sold.id]);
+  assert.equal(deleted.products[0].received, 40);
+  assert.deepEqual(deleted.products[0].delivery, sold.delivery);
+  validate(deleted);
 });

@@ -50,7 +50,14 @@ import "./style.css";
 import "./finish.css";
 import "./product.css";
 import "./cherry.css";
-import { cancelSale, categories, display, phase, salesReport } from "./shop";
+import {
+  removeFromDrop,
+  cancelSale,
+  categories,
+  display,
+  phase,
+  salesReport,
+} from "./shop";
 const money = (x) =>
   x.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const date = (x) =>
@@ -2002,6 +2009,115 @@ function newPiece(s) {
   };
 }
 
+function DropActions({ shop, drop, piece, close, save, busy, dirty }) {
+  const [deleting, confirmDeletion] = state(false);
+  const members = shop.products.filter((p) => p.event === drop.id);
+  const unsold = members.filter((p) => !p.sold);
+  const last = piece && !unsold.some((p) => p.id !== piece.id);
+  function apply(deletePieces) {
+    save(removeFromDrop(shop, drop.id, { pieceId: piece?.id, deletePieces }));
+  }
+  return (
+    <Modal close={close}>
+      <section className="dropActions">
+        <h2>
+          {piece
+            ? "Mover para o catálogo?"
+            : deleting
+              ? "Excluir as peças também?"
+              : "Excluir o drop?"}
+        </h2>
+        {piece ? (
+          <>
+            <p>
+              “{piece.name}” sairá de “{drop.name}” e aparecerá agora no
+              catálogo com o status atual.
+            </p>
+            {last && (
+              <p>
+                <b>O drop também será excluído</b> porque ficará sem peças à
+                venda.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p>
+              <b>{drop.name}</b> · {unsold.length}{" "}
+              {unsold.length === 1
+                ? "peça disponível ou reservada"
+                : "peças disponíveis ou reservadas"}
+            </p>
+            {deleting ? (
+              <>
+                <p>
+                  O drop e as peças abaixo serão excluídos da loja. Esta ação é
+                  permanente.
+                </p>
+                <ul>
+                  {unsold.map((p) => (
+                    <li key={p.id}>
+                      {p.name} · {p.size}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              !!unsold.length && (
+                <p>
+                  Se escolher o catálogo, as peças aparecerão imediatamente,
+                  mesmo antes da estreia.
+                </p>
+              )
+            )}
+          </>
+        )}
+        {members.length > unsold.length && (
+          <p>Peças vendidas, vendas e entregas serão preservadas.</p>
+        )}
+        {dirty && (
+          <p role="alert">
+            Esta ação usa a última versão salva e descarta as alterações em
+            rascunho.
+          </p>
+        )}
+        {!deleting && (
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => apply(false)}
+          >
+            {piece
+              ? last
+                ? "Mover e excluir o drop"
+                : "Confirmar mudança"
+              : unsold.length
+                ? "Excluir drop e mover para o catálogo"
+                : "Excluir apenas o drop"}
+          </button>
+        )}
+        {!piece && !!unsold.length && (
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() => (deleting ? apply(true) : confirmDeletion(true))}
+          >
+            <Trash2 />
+            {deleting
+              ? "Confirmar exclusão permanente"
+              : "Excluir drop e peças"}
+          </button>
+        )}
+        <button type="button" className="pill" disabled={busy} onClick={close}>
+          Cancelar
+        </button>
+      </section>
+    </Modal>
+  );
+}
+
 function Editor({ kind, item, s, save, back, busy, nested = false }) {
   const product = kind === "products",
     event = kind === "events";
@@ -2011,6 +2127,7 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
     [uploading, upload] = state(false);
   const [draftProducts, stage] = state(s.products);
   const [piece, editPiece] = state(null);
+  const [action, setAction] = state(null);
   const drop = event && d.type === "Drop";
   const existing = event && s.events.some((e) => e.id === item.id);
   const day = 86400000;
@@ -2068,6 +2185,7 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
       step: 0.01,
     });
   function submit(remove = false) {
+    if (remove && drop) return setAction({ drop: item });
     if (
       remove &&
       !confirm(
@@ -2079,9 +2197,7 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
                 ? "A venda e a entrega também serão excluídas. Para cancelar só a entrega, use Entregas. "
                 : "") +
               "Esta ação não pode ser desfeita."
-          : drop
-            ? "Excluir o drop e publicar imediatamente suas peças no catálogo comum?"
-            : "Excluir a campanha “" +
+          : "Excluir a campanha “" +
               d.name +
               "”? As peças continuarão no catálogo.",
       )
@@ -2314,7 +2430,18 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
             required: false,
           })}
           {nested || locked(d) ? (
-            <p className="hint">Drop · {campaign?.name || "Nova estreia"}</p>
+            <div>
+              <p className="hint">Drop · {campaign?.name || "Nova estreia"}</p>
+              {!nested && !item.sold && (
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() => setAction({ drop: campaign, piece: item })}
+                >
+                  Mover para o catálogo
+                </button>
+              )}
+            </div>
           ) : (
             <Picker
               title="Campanha"
@@ -2565,23 +2692,38 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
                 Salve o drop para confirmar todas as peças.
               </p>
               {selected.map((p) => (
-                <button
-                  type="button"
-                  className="dropPiece"
-                  key={p.id}
-                  onClick={() => {
-                    editPiece(p);
-                    scrollTo(0, 0);
-                  }}
-                >
-                  <img src={p.photos[0]} alt="" />
-                  <span>
-                    {p.name}
-                    <br />
-                    {money(p.price)} · {p.size}
-                  </span>
-                  <ChevronRight />
-                </button>
+                <div className="dropRow" key={p.id}>
+                  <button
+                    type="button"
+                    className="dropPiece"
+                    onClick={() => {
+                      editPiece(p);
+                      scrollTo(0, 0);
+                    }}
+                  >
+                    <img src={p.photos[0]} alt="" />
+                    <span>
+                      {p.name}
+                      <br />
+                      {money(p.price)} · {p.size}
+                    </span>
+                    <ChevronRight />
+                  </button>
+                  {existing && !p.sold && ids.includes(p.id) && (
+                    <button
+                      className="pill"
+                      type="button"
+                      onClick={() =>
+                        setAction({
+                          drop: item,
+                          piece: s.products.find((x) => x.id === p.id),
+                        })
+                      }
+                    >
+                      Mover para o catálogo
+                    </button>
+                  )}
+                </div>
               ))}
             </>
           ) : (
@@ -2771,6 +2913,19 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
           <Links links={d.links} set={(l) => put("links", l)} />
         </>
       )}
+      {action && (
+        <DropActions
+          {...action}
+          shop={s}
+          close={() => setAction(null)}
+          save={save}
+          busy={busy}
+          dirty={
+            draftProducts !== s.products ||
+            JSON.stringify(d) !== JSON.stringify(item)
+          }
+        />
+      )}
       {studio && !emptyCampaign && (
         <Studio
           p={
@@ -2799,7 +2954,12 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
             disabled={busy || uploading}
             onClick={() => submit(true)}
           >
-            <Trash2 /> {product ? "Excluir peça" : "Excluir campanha"}
+            <Trash2 />{" "}
+            {product
+              ? "Excluir peça"
+              : drop
+                ? "Excluir drop"
+                : "Excluir campanha"}
           </button>
         )}
       </div>
