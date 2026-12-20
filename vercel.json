@@ -14,5 +14,117 @@
       "path": "/api/schedule",
       "schedule": "0 6 * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/",
+      "permanent": true
+    },
+    {
+      "source": "/bio",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/bio",
+      "permanent": true
+    },
+    {
+      "source": "/drops",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/drops",
+      "permanent": true
+    },
+    {
+      "source": "/descobrir",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/descobrir",
+      "permanent": true
+    },
+    {
+      "source": "/vendidas",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/vendidas",
+      "permanent": true
+    },
+    {
+      "source": "/peca/:id",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/peca/:id",
+      "permanent": true
+    },
+    {
+      "source": "/evento/:id",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/evento/:id",
+      "permanent": true
+    },
+    {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/robots.txt",
+      "permanent": true
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/sitemap.xml",
+      "permanent": true
+    },
+    {
+      "source": "/llms.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "cherry-closet-six\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cherrycloset.com.br/llms.txt",
+      "permanent": true
+    }
   ]
 }
