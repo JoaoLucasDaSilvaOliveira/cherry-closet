@@ -23,15 +23,29 @@ const nextConfig = {
           },
         ],
       },
+      // Same cache policy as the original server: public files for one day,
+      // HTML pages and root scripts always fresh. API responses set their own.
       {
-        source: "/sw.js",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-store",
-          },
-        ],
+        source: "/:path((?!_next/|api/|uploads/).*)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400" }],
       },
+      ...[
+        "/",
+        "/admin",
+        "/peca/:id",
+        "/evento/:id",
+        "/favoritos",
+        "/vendidas",
+        "/bio",
+        "/drops",
+        "/descobrir",
+        "/offline.html",
+        "/sw.js",
+        "/kuromi.js",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      })),
     ];
   },
 };
