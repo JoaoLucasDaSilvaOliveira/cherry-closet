@@ -46,6 +46,16 @@ const nextConfig = {
         source,
         headers: [{ key: "Cache-Control", value: "no-store" }],
       })),
+      ...["/robots.txt", "/sitemap.xml", "/llms.txt"].map((source) => ({
+        source,
+        headers: [
+          {
+            key: "Cache-Control",
+            value:
+              "public, max-age=300, s-maxage=300, stale-while-revalidate=3600",
+          },
+        ],
+      })),
     ];
   },
 };

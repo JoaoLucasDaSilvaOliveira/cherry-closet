@@ -1,5 +1,6 @@
 "use client";
 
+import { STORE_FAQS } from "../lib/seo.js";
 import {
   campaignHighlights,
   campaignOffer,
@@ -7,6 +8,8 @@ import {
   priceFor,
 } from "../pricing.js";
 import React, {
+  createContext,
+  useContext,
   useState as state,
   useEffect as effect,
   useLayoutEffect,
@@ -65,14 +68,18 @@ const date = (x) =>
     timeZone: "America/Sao_Paulo",
   });
 const insta = "https://www.instagram.com/icherrycloset/";
-const [_, route, id] = location.pathname.split("/");
-const campaigns = route === "drops" || route === "evento";
-if (route === "admin" && "serviceWorker" in navigator)
+const useIsoLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : effect;
+const RouteCtx = createContext({ route: "", id: "", campaigns: false });
+const isAdminPath =
+  typeof window !== "undefined" &&
+  location.pathname.replace(/\/$/, "") === "/admin";
+if (isAdminPath && "serviceWorker" in navigator)
   navigator.serviceWorker
     .register("/sw.js", { scope: "/admin" })
     .catch(() => notice?.("Acesso offline indisponível."));
 let promptEvent = null;
-if (route === "admin") {
+if (isAdminPath) {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     promptEvent = event;
@@ -84,19 +91,27 @@ if (route === "admin") {
   });
 }
 function Install() {
-  const [ready, set] = state(!!promptEvent),
-    [help, show] = state(false);
+  const [ready, set] = state(false),
+    [help, show] = state(false),
+    [standalone, setStandalone] = state(false),
+    [ios, setIos] = state(false);
   effect(() => {
+    setStandalone(
+      Boolean(
+        navigator.standalone ||
+          matchMedia("(display-mode: standalone)").matches,
+      ),
+    );
+    setIos(
+      /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+    );
     const update = () => set(!!promptEvent);
     window.addEventListener("installchange", update);
     update();
     return () => window.removeEventListener("installchange", update);
   }, []);
-  if (navigator.standalone || matchMedia("(display-mode: standalone)").matches)
-    return null;
-  const ios =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (standalone) return null;
   return (
     <div className="install">
       <button
@@ -134,8 +149,10 @@ function Install() {
     </div>
   );
 }
-function useSearch(q, version, admin = false) {
-  const [result, set] = state(null);
+function useSearch(q, version, admin = false, initialIds = null) {
+  const [result, set] = state(() =>
+    initialIds && q.trim() ? { q, ids: initialIds } : null,
+  );
   effect(() => {
     if (!q.trim()) return;
     let live = true;
@@ -351,12 +368,19 @@ async function copy(text) {
 }
 let notice;
 function usePageBusy(busy) {
-  useLayoutEffect(() => {
+  useIsoLayoutEffect(() => {
     document.documentElement.setAttribute("aria-busy", String(busy));
     return () => document.documentElement.removeAttribute("aria-busy");
   }, [busy]);
 }
-export default function App() {
+export default function App({
+  route = "",
+  id = "",
+  initialData,
+  initialQuery = "",
+  initialHits = null,
+  initialTab = "",
+}) {
   const [msg, set] = state("");
   const timer = useRef();
   notice = (t) => {
@@ -364,15 +388,24 @@ export default function App() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => set(""), 3600);
   };
+  const campaigns = route === "drops" || route === "evento";
   return (
-    <>
-      {route === "admin" ? <Admin /> : <Store />}
+    <RouteCtx.Provider value={{ route, id, campaigns }}>
+      {route === "admin" ? (
+        <Admin initialTab={initialTab} />
+      ) : (
+        <Store
+          initialData={initialData}
+          initialQuery={initialQuery}
+          initialHits={initialHits}
+        />
+      )}
       {msg && (
         <div className="toast" role="status">
           {msg}
         </div>
       )}
-    </>
+    </RouteCtx.Provider>
   );
 }
 function thumb(photo) {
@@ -892,10 +925,17 @@ function CatalogLink() {
 }
 
 function Discover({ products, favs, toggle }) {
-  const [seen, set] = state(history.state?.seen || []),
+  const [seen, set] = state([]),
     [dx, move] = state(0);
+  const hydrated = useRef(false);
+  useIsoLayoutEffect(() => {
+    const saved = history.state?.seen;
+    if (Array.isArray(saved) && saved.length) set(saved);
+    hydrated.current = true;
+  }, []);
   effect(() => {
-    history.replaceState({ ...history.state, seen }, "");
+    if (hydrated.current)
+      history.replaceState({ ...history.state, seen }, "");
   }, [seen]);
   const start = useRef(null),
     face = useRef(null);
@@ -1121,6 +1161,7 @@ function Bio({ s, now }) {
   );
 }
 function Header({ open, count }) {
+  const { route, campaigns } = useContext(RouteCtx);
   const drawer = useRef(null);
   const [menu, toggle] = state(false);
   const close = () => drawer.current?.close();
@@ -1311,6 +1352,14 @@ function ProductPhoto({ src, name, zoom = false }) {
   const fallback = thumb(src);
   const [low, setLow] = state(false);
   const [loading, setLoading] = state(true);
+  const imgRef = useRef(null);
+  effect(() => {
+    const el = imgRef.current;
+    if (!el || !el.complete) return;
+    if (el.naturalWidth > 0) setLoading(false);
+    else if (!low && fallback !== src) setLow(true);
+    else fail(true);
+  }, [src, fallback, low, retry]);
   if (failed)
     return (
       <div className="photoError" role="status">
@@ -1330,6 +1379,7 @@ function ProductPhoto({ src, name, zoom = false }) {
     );
   return (
     <img
+      ref={imgRef}
       className={zoom ? "fullPhoto" : "piecePhoto"}
       src={(low ? fallback : src) + (retry ? "?retry=" + retry : "")}
       width="900"
@@ -1347,29 +1397,43 @@ function ProductPhoto({ src, name, zoom = false }) {
   );
 }
 function ProductReturn({ sold }) {
-  const previous = document.referrer && new URL(document.referrer);
-  const labels = {
-    "/favoritos": "Favoritos",
-    "/vendidas": "Vendidas",
-    "/descobrir": "Garimpo rápido",
-    "/": previous && previous.searchParams.has("q") ? "Busca" : "Catálogo",
-  };
-  let label;
-  if (previous.origin === location.origin) {
-    label = labels[previous.pathname];
-    if (/^\/evento\/[\w-]+$/.test(previous.pathname)) label = "Campanha";
-    if (
-      /^\/peca\/[\w-]+$/.test(previous.pathname) &&
-      previous.pathname !== location.pathname
-    )
-      label = "Peça anterior";
-  }
   const fallback = sold ? "/vendidas" : "/#closet";
-  const href = label
-    ? previous.pathname +
-      previous.search +
-      (previous.pathname === "/" ? "#closet" : "")
-    : fallback;
+  const [backInfo, setBackInfo] = state({ label: "", href: fallback });
+  useIsoLayoutEffect(() => {
+    if (!document.referrer) return;
+    let previous;
+    try {
+      previous = new URL(document.referrer);
+    } catch {
+      return;
+    }
+    const labels = {
+      "/favoritos": "Favoritos",
+      "/vendidas": "Vendidas",
+      "/descobrir": "Garimpo rápido",
+      "/": previous.searchParams.has("q") ? "Busca" : "Catálogo",
+    };
+    let label;
+    if (previous.origin === location.origin) {
+      label = labels[previous.pathname];
+      if (/^\/evento\/[\w-]+$/.test(previous.pathname)) label = "Campanha";
+      if (
+        /^\/peca\/[\w-]+$/.test(previous.pathname) &&
+        previous.pathname !== location.pathname
+      )
+        label = "Peça anterior";
+    }
+    if (label) {
+      setBackInfo({
+        label,
+        href:
+          previous.pathname +
+          previous.search +
+          (previous.pathname === "/" ? "#closet" : ""),
+      });
+    }
+  }, [fallback]);
+  const { label, href } = backInfo;
   function back(e) {
     if (
       !label ||
@@ -1559,31 +1623,41 @@ function Footer() {
     </footer>
   );
 }
-function Store() {
-  const [s, set] = state(),
+function Store({ initialData, initialQuery = "", initialHits = null }) {
+  const { route, id, campaigns } = useContext(RouteCtx);
+  const [s, set] = state(initialData),
     [modal, open] = state(""),
-    q = route ? "" : new URLSearchParams(location.search).get("q") || "",
-    [cat, choose] = state(history.state?.category || "Todas"),
-    [filters, filter] = state(history.state?.filters || {}),
-    [sort, order] = state(history.state?.sort || "Recentes"),
-    [now, tick] = state(Date.now()),
+    q = route ? "" : initialQuery,
+    [cat, choose] = state("Todas"),
+    [filters, filter] = state({}),
+    [sort, order] = state("Recentes"),
+    [now, tick] = state(initialData?.now ?? 0),
     [err, error] = state(false);
+  const hydrated = useRef(false);
   usePageBusy(!s);
+  useIsoLayoutEffect(() => {
+    const h = history.state;
+    if (h?.category) choose(h.category);
+    if (h?.filters) filter(h.filters);
+    if (h?.sort) order(h.sort);
+    try {
+      const saved = JSON.parse(localStorage.favs || "[]");
+      if (Array.isArray(saved) && saved.length) save(saved);
+    } catch {}
+    hydrated.current = true;
+  }, []);
   effect(() => {
-    if (!route || route === "favoritos" || route === "evento")
+    if (
+      hydrated.current &&
+      (!route || route === "favoritos" || route === "evento")
+    )
       history.replaceState(
         { ...history.state, category: cat, filters, sort },
         "",
       );
   }, [cat, filters, sort]);
-  const hits = useSearch(q, s?.version);
-  const [favs, save] = state(() => {
-    try {
-      return JSON.parse(localStorage.favs || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const hits = useSearch(q, s?.version, false, initialHits);
+  const [favs, save] = state([]);
   function toggle(k) {
     const f = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k];
     save(f);
@@ -1866,6 +1940,17 @@ function Store() {
           )}
           {all.some((p) => p.demo) && (
             <center>Catálogo de demonstração • Imagens ilustrativas</center>
+          )}
+          {home && (
+            <section className="faq wrap" aria-labelledby="faq-title">
+              <h2 id="faq-title">Dúvidas frequentes</h2>
+              {STORE_FAQS.map((item) => (
+                <details key={item.q}>
+                  <summary>{item.q}</summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
+            </section>
           )}
         </main>
       )}
@@ -3075,6 +3160,7 @@ function Alerts() {
     [key, setKey] = state(),
     [error, fail] = state("");
   const supported =
+    typeof window !== "undefined" &&
     "PushManager" in window &&
     "Notification" in window &&
     "serviceWorker" in navigator;
@@ -3465,11 +3551,12 @@ function Deliveries({ real, update, busy }) {
   );
 }
 
-function Admin() {
+function Admin({ initialTab = "" }) {
   const [visible, reveal] = state(false),
     [status, selectStatus] = state("Todas"),
-    [offline, disconnected] = state(!navigator.onLine);
+    [offline, disconnected] = state(false);
   effect(() => {
+    disconnected(!navigator.onLine);
     const refresh = () => disconnected(!navigator.onLine);
     window.addEventListener("offline", refresh);
     window.addEventListener("online", refresh);
@@ -3482,12 +3569,13 @@ function Admin() {
   const tabs = [Shirt, CalendarDays, Wallet, Truck, ShopIcon];
   const [s, set] = state(),
     [edit, change] = state(),
-    [tab, go] = state(
-      location.search.includes("tab=entregas") ? "Entregas" : "Peças",
-    ),
+    [tab, go] = state(initialTab === "entregas" ? "Entregas" : "Peças"),
     [letter, show] = state(false),
     [busy, wait] = state(false),
     [q, search] = state("");
+  useIsoLayoutEffect(() => {
+    if (location.search.includes("tab=entregas")) go("Entregas");
+  }, []);
   usePageBusy(s === undefined || busy);
   const hits = useSearch(tab === "Peças" ? q : "", s?.version, true);
   effect(() => {

@@ -4,7 +4,7 @@ import { handle } from "./handler.js";
 
 const sqliteCache = (globalThis.__cherrySqlite ??= new Map());
 
-async function resolveRuntime() {
+export async function resolveRuntime() {
   if (process.env.DATABASE_URL) {
     return {
       store: undefined,

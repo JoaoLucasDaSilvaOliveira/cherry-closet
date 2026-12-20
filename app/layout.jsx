@@ -9,6 +9,7 @@ import "../cherry.css";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { getSiteUrl } from "../lib/seo.js";
 
 const kuromiVersion = createHash("sha256")
   .update(fs.readFileSync(path.join(process.cwd(), "public/kuromi.js")))
@@ -16,14 +17,23 @@ const kuromiVersion = createHash("sha256")
   .slice(0, 12);
 
 export const metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: "Cherry Closet • Brechó online",
   description:
-    "Brechó Cherry Closet. Veja as peças disponíveis, os próximos drops e as promoções.",
+    "Brechó Cherry Closet (@icherrycloset). Peças únicas garimpadas a dedo, drops exclusivos e promoções.",
   openGraph: {
     title: "Cherry Closet • Brechó online",
     description: "Garimpos, drops e promoções da @icherrycloset.",
+    siteName: "Cherry Closet",
+    locale: "pt_BR",
     images: ["/ig0.webp"],
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Cherry Closet • Brechó online",
+    description: "Garimpos, drops e promoções da @icherrycloset.",
+    images: ["/ig0.webp"],
   },
   icons: {
     icon: "/cherry.svg",
@@ -47,12 +57,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="pt-BR"
-      data-type="product"
-      aria-busy="true"
-      suppressHydrationWarning
-    >
+    <html lang="pt-BR" data-type="product" suppressHydrationWarning>
       <head>
         <script
           src={`/kuromi.js?v=${kuromiVersion}`}

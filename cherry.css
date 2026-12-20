@@ -1244,3 +1244,30 @@ footer .logo {
   text-align: right;
   color: var(--wine);
 }
+.faq {
+  box-sizing: border-box;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(133, 19, 53, 0.12);
+}
+.faq h2 {
+  font-size: clamp(1.2rem, 3vw, 1.5rem);
+  color: var(--wine);
+  margin: 0 0 10px;
+}
+.faq details {
+  border-bottom: 1px solid rgba(133, 19, 53, 0.12);
+  padding: 10px 0;
+}
+.faq summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--wine);
+  line-height: 1.4;
+}
+.faq details p {
+  margin: 8px 0 4px;
+  line-height: 1.55;
+  color: #5b3040;
+  max-width: 68ch;
+}

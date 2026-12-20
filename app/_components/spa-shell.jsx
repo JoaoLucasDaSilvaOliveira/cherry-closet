@@ -1,11 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import CherryApp from "../../src/cherry-app.jsx";
 
-const CherryApp = dynamic(() => import("../../src/cherry-app.jsx"), {
-  ssr: false,
-});
-
-export default function SpaShell() {
-  return <CherryApp />;
+export default function SpaShell(props) {
+  return <CherryApp {...props} />;
 }
