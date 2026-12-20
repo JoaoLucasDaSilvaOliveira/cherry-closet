@@ -43,8 +43,39 @@
   let touchTarget=null, touchBounds;
   let scrollAnchor = null;
   let startPageY;
+  let horizontalFrame = 0;
+  let renderedX = 0;
+  let lastTouchTime = 0;
+
+  function stopHorizontalMotion() {
+    cancelAnimationFrame(horizontalFrame);
+    horizontalFrame = 0;
+  }
+
+  function moveTouch(elapsed) {
+    stopHorizontalMotion();
+    if (scrollAnchor === null || reduced.matches || elapsed <= 0 || elapsed > 100) {
+      positionTouch();
+      return;
+    }
+
+    // Apply part of a sparse sample immediately and finish within two frames.
+    // A reversal starts at the displayed coordinate, never beyond the finger.
+    const distance = x - renderedX;
+    const start = performance.now();
+    const duration = Math.min(32, elapsed);
+    function draw(now) {
+      const progress = Math.min(1, Math.max(0, now - start) / duration);
+      positionTouch(x - distance * 0.55 * (1 - progress));
+      horizontalFrame = progress < 1 ? requestAnimationFrame(draw) : 0;
+    }
+    if (Math.abs(distance) < 2) positionTouch();
+    else draw(start);
+  }
+
 
   function detachFromPage() {
+    stopHorizontalMotion();
     scrollAnchor = null;
     img.style.position = 'fixed';
   }
@@ -114,10 +145,11 @@
     const top=viewport?.offsetTop||0;
     touchBounds={left,top,right:left+(viewport?.width||innerWidth),bottom:top+(viewport?.height||innerHeight)};
   }
-  function positionTouch(){
+  function positionTouch(fingerX = x){
+    renderedX = fingerX;
     const {left,top,right,bottom}=touchBounds;
     const width=mobileSize;
-    const nextX=x+gap+width+4<=right?x+gap:x-gap-width;
+    const nextX = fingerX + gap + width + 4 <= right ? fingerX + gap : fingerX - gap - width;
     const scroll = scrollAnchor === null ? 0 : window.scrollY;
     const fingerY = scrollAnchor === null ? y : scrollAnchor - scroll;
     const nextY = fingerY - gap - width >= top + 4 ? fingerY - gap - width : fingerY + gap;
@@ -154,6 +186,8 @@
     mouseInside=false;
     if(e.touches.length!==1) return reset();
     const point=e.touches[0];
+    const elapsed = e.timeStamp - lastTouchTime;
+    lastTouchTime = e.timeStamp;
     x=point.clientX; y=point.clientY;
     if(e.type==='touchstart'){
       clearFade();
@@ -172,16 +206,16 @@
           startPageY = pageY;
         }
       }
-      positionTouch();
+      moveTouch(elapsed);
     }
   }
   function release(e){
     if(!touching || e.touches.length) return reset();
+    if (e.changedTouches.length) x = e.changedTouches[0].clientX;
     if (scrollAnchor !== null) {
       // Freeze at the last visible position while the page coasts.
       y = scrollAnchor - window.scrollY;
     } else if (e.changedTouches.length) {
-      x = e.changedTouches[0].clientX;
       y = e.changedTouches[0].clientY;
     }
     detachFromPage();
