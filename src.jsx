@@ -4,7 +4,12 @@ import {
   validOffer,
   priceFor,
 } from "./pricing.js";
-import React, { useState as state, useEffect as effect, useRef } from "react";
+import React, {
+  useState as state,
+  useEffect as effect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   Bell,
@@ -352,6 +357,12 @@ async function copy(text) {
   }
 }
 let notice;
+function usePageBusy(busy) {
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute("aria-busy", String(busy));
+    return () => document.documentElement.removeAttribute("aria-busy");
+  }, [busy]);
+}
 function App() {
   const [msg, set] = state("");
   const timer = useRef();
@@ -669,7 +680,7 @@ function Studio({ p, e, close }) {
   }, [photo, title, line, bottom, color, pattern]);
   return (
     <Modal close={close}>
-      <div className="studio">
+      <div className="studio" aria-busy={!image && !err}>
         <h2>Criar story</h2>
         <div className="preview">
           {image ? (
@@ -1306,6 +1317,7 @@ function ProductPhoto({ src, name, zoom = false }) {
   const [retry, refresh] = state(0);
   const fallback = thumb(src);
   const [low, setLow] = state(false);
+  const [loading, setLoading] = state(true);
   if (failed)
     return (
       <div className="photoError" role="status">
@@ -1314,6 +1326,7 @@ function ProductPhoto({ src, name, zoom = false }) {
           className="pill"
           onClick={() => {
             refresh(retry + 1);
+            setLoading(true);
             setLow(false);
             fail(false);
           }}
@@ -1331,6 +1344,8 @@ function ProductPhoto({ src, name, zoom = false }) {
       loading="eager"
       fetchPriority="high"
       alt={name}
+      aria-busy={loading}
+      onLoad={() => setLoading(false)}
       onError={() => {
         if (!low && fallback !== src) setLow(true);
         else fail(true);
@@ -1560,6 +1575,7 @@ function Store() {
     [sort, order] = state(history.state?.sort || "Recentes"),
     [now, tick] = state(Date.now()),
     [err, error] = state(false);
+  usePageBusy(!s);
   effect(() => {
     if (!route || route === "favoritos" || route === "evento")
       history.replaceState(
@@ -2357,6 +2373,7 @@ function Editor({ kind, item, s, save, back, busy, nested = false }) {
   }
   return (
     <form
+      aria-busy={uploading}
       onSubmit={(e) => {
         e.preventDefault();
         if (!studio && !post) submit();
@@ -3109,7 +3126,7 @@ function Alerts() {
     }
   }
   return (
-    <section className="alerts">
+    <section className="alerts" aria-busy={busy}>
       <div>
         <b>
           <Bell /> Lembretes de entrega
@@ -3478,6 +3495,7 @@ function Admin() {
     [letter, show] = state(false),
     [busy, wait] = state(false),
     [q, search] = state("");
+  usePageBusy(s === undefined || busy);
   const hits = useSearch(tab === "Peças" ? q : "", s?.version, true);
   effect(() => {
     api("admin")

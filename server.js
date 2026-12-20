@@ -2,6 +2,7 @@ import { handle } from "./backend/handler.js";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import { extname, resolve, sep } from "node:path";
 const dir = process.env.DATA_DIR || "data";
 fs.mkdirSync(dir + "/uploads", { recursive: true, mode: 0o700 });
 const passFile = dir + "/senha.txt";
@@ -25,6 +26,7 @@ const types = {
   webmanifest: "application/manifest+json",
   svg: "image/svg+xml",
 };
+const publicDir = resolve("dist");
 const port = Number(process.env.PORT || 4173);
 const server = createServer(async (req, res) => {
   const send = (v, status = 200, type = "application/json") => {
@@ -40,18 +42,33 @@ const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, "http://localhost").pathname;
     if (!path.startsWith("/api/") && !path.startsWith("/uploads/")) {
-      let file =
-        /^\/(sw\.js|offline\.html|assets\/[\w.-]+|[\w-]+\.(webp|svg|png|jpg|webmanifest))$/.test(
-          path,
-        )
-          ? "dist" + path
-          : path === "/admin" || path === "/admin/"
-            ? "dist/admin.html"
-            : "dist/index.html";
+      const pathname = decodeURIComponent(path);
+      let file = resolve(publicDir, "." + pathname);
+      if (file !== publicDir && !file.startsWith(publicDir + sep))
+        return send({}, 404);
+
+      if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        if (extname(pathname) || pathname.startsWith("/assets/"))
+          return send({}, 404);
+        file = resolve(
+          publicDir,
+          pathname === "/admin" || pathname === "/admin/"
+            ? "admin.html"
+            : "index.html",
+        );
+      }
       if (!fs.existsSync(file)) return send({}, 404);
-      if (!file.endsWith("html") && path !== "/sw.js")
+      const extension = extname(file).slice(1);
+      if (
+        extension !== "html" &&
+        (extension !== "js" || pathname.startsWith("/assets/"))
+      )
         res.setHeader("Cache-Control", "public, max-age=86400");
-      return send(fs.readFileSync(file), 200, types[file.split(".").pop()]);
+      return send(
+        fs.readFileSync(file),
+        200,
+        types[extension] || "application/octet-stream",
+      );
     }
     const options = { headers: req.headers, method: req.method };
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -76,8 +93,9 @@ const server = createServer(async (req, res) => {
     send({ error: "Falha na requisição." }, 400);
   }
 });
-const host = process.env.HOST || "127.0.0.1";
-const autoPort = process.argv.includes("--dev") && !process.env.PORT;
+const dev = process.argv.includes("--dev");
+const host = process.env.HOST || (dev ? "0.0.0.0" : "127.0.0.1");
+const autoPort = dev && !process.env.PORT;
 function listen(candidate) {
   function handleError(error) {
     if (autoPort && error.code === "EADDRINUSE" && candidate < port + 10) {
