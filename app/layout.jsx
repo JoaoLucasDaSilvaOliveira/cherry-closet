@@ -42,6 +42,9 @@ export const metadata = {
   appleWebApp: {
     title: "Cherry",
   },
+  verification: {
+    google: "XHI69Ozf4ZXg_5mGx3lliS8lQlPdUnxPnG02V-BhZSw",
+  },
   other: {
     "page-type": "product",
     "site-kind": "other",
