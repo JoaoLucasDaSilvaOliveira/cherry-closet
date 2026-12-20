@@ -41,6 +41,33 @@
   const root = document.documentElement;
   const viewport=window.visualViewport;
   let touchTarget=null, touchBounds;
+  let scrollAnchor = null;
+  let startPageY;
+
+  function detachFromPage() {
+    scrollAnchor = null;
+    img.style.position = 'fixed';
+  }
+
+  function trackScroll(event) {
+    if (!touching) {
+      if (active && mouseInside) update(document.elementFromPoint(x, y));
+      return;
+    }
+    if (event.target !== document) return;
+    const scroll = window.scrollY;
+    if (scroll <= 0 || scroll + innerHeight >= document.scrollingElement.scrollHeight - 1) {
+      detachFromPage();
+      startPageY = y + scroll;
+      positionTouch();
+    } else if (scrollAnchor === null) {
+      // The compositor moves the image between sparse touch events.
+      scrollAnchor = startPageY;
+      img.style.position = 'absolute';
+      positionTouch();
+    }
+  }
+
   function hide(){
     root.removeAttribute('data-kuromi-active');
     if(img.matches(':popover-open')) img.hidePopover();
@@ -91,10 +118,12 @@
     const {left,top,right,bottom}=touchBounds;
     const width=mobileSize;
     const nextX=x+gap+width+4<=right?x+gap:x-gap-width;
-    const nextY=y-gap-width>=top+4?y-gap-width:y+gap;
+    const scroll = scrollAnchor === null ? 0 : window.scrollY;
+    const fingerY = scrollAnchor === null ? y : scrollAnchor - scroll;
+    const nextY = fingerY - gap - width >= top + 4 ? fingerY - gap - width : fingerY + gap;
     const clampedX=Math.max(left+4,Math.min(nextX,right-width-4));
     const clampedY=Math.max(top+4,Math.min(nextY,bottom-width-4));
-    img.style.transform='translate3d('+clampedX+'px,'+clampedY+'px,0)';
+    img.style.transform='translate3d('+clampedX+'px,'+(clampedY+scroll)+'px,0)';
   }
   function resizeTouchViewport(){
     if(!touching) return;
@@ -108,6 +137,7 @@
     img.style.opacity='1';
   }
   function reset(){
+    detachFromPage();
     touchTarget=null;
     touching=false;
     clearFade();
@@ -130,17 +160,32 @@
       touching=true;
       // A touch keeps its original target while the browser scrolls the page.
       touchTarget=point.target;
+      startPageY = y + window.scrollY;
       measureTouchViewport();
       update(touchTarget);
-    }else if(touching) positionTouch();
+    } else if (touching) {
+      if (scrollAnchor === null) {
+        const scroll = window.scrollY;
+        const pageY = y + scroll;
+        if (scroll <= 0 && pageY > startPageY) startPageY = pageY;
+        if (scroll + innerHeight >= document.scrollingElement.scrollHeight - 1 && pageY < startPageY) {
+          startPageY = pageY;
+        }
+      }
+      positionTouch();
+    }
   }
   function release(e){
     if(!touching || e.touches.length) return reset();
-    const point=e.changedTouches[0];
-    if(point){
-      x=point.clientX; y=point.clientY;
-      positionTouch();
+    if (scrollAnchor !== null) {
+      // Freeze at the last visible position while the page coasts.
+      y = scrollAnchor - window.scrollY;
+    } else if (e.changedTouches.length) {
+      x = e.changedTouches[0].clientX;
+      y = e.changedTouches[0].clientY;
     }
+    detachFromPage();
+    positionTouch();
     touching=false;
     touchTarget=null;
     timer=setTimeout(()=>{
@@ -189,7 +234,7 @@
   on(window,'pageshow',restorePosition);
   on(document,'visibilitychange',()=>{if(document.hidden) reset(); else restorePosition()});
   on(document,'dragstart',reset);
-  on(document,'scroll',()=>{if(active&&!touching&&root.hasAttribute('data-kuromi-active')) update(document.elementFromPoint(x,y))});
+  on(document,'scroll',trackScroll);
   on(window,'resize',resizeTouchViewport);
   if(viewport){
     on(viewport,'resize',resizeTouchViewport);
