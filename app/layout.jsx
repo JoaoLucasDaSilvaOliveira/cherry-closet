@@ -61,7 +61,7 @@ export default function RootLayout({ children }) {
           defer
         />
       </head>
-      <body style={{ margin: 0 }}>
+      <body style={{ margin: 0 }} suppressHydrationWarning>
         <div id="root">{children}</div>
       </body>
     </html>
