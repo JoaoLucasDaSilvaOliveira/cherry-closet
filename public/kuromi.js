@@ -46,6 +46,19 @@
   let horizontalFrame = 0;
   let renderedX = 0;
   let lastTouchTime = 0;
+  let lastRawTime = -Infinity;
+
+  function rawTouchMove(event) {
+    if (!touching || scrollAnchor === null || event.pointerType !== 'touch') return;
+    if (event.timeStamp < lastTouchTime || event.timeStamp <= lastRawTime) return;
+
+    // A raw update already carries the latest coordinate in its batch.
+    // Rendering older coalesced samples would move the cursor backwards.
+    const elapsed = event.timeStamp - lastRawTime;
+    lastRawTime = event.timeStamp;
+    x = event.clientX;
+    moveTouch(elapsed);
+  }
 
   function stopHorizontalMotion() {
     cancelAnimationFrame(horizontalFrame);
@@ -188,7 +201,10 @@
     const point=e.touches[0];
     const elapsed = e.timeStamp - lastTouchTime;
     lastTouchTime = e.timeStamp;
-    x=point.clientX; y=point.clientY;
+    if (e.type === 'touchstart') lastRawTime = -Infinity;
+    y = point.clientY;
+    if (scrollAnchor !== null && e.timeStamp <= lastRawTime) return;
+    x = point.clientX;
     if(e.type==='touchstart'){
       clearFade();
       touching=true;
@@ -258,6 +274,7 @@
   for(const type of ['pointermove','pointerover','pointerdown']) on(document,type,pointer);
   on(document,'pointerout',e=>{if(e.pointerType==='mouse'&&!e.relatedTarget&&!touching){mouseInside=false;reset()}});
   on(document,'pointercancel',e=>{if(e.pointerType==='mouse') reset()});
+  on(document,'pointerrawupdate',rawTouchMove);
   on(document,'touchstart',touch);
   on(document,'touchmove',touch);
   on(document,'touchend',release);
