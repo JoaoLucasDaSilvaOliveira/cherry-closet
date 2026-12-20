@@ -18,10 +18,9 @@ export async function generateMetadata({ searchParams }) {
   }
   const shop = await readPublicCatalog();
   return buildMetadata({
-    title: "Cherry Closet • Brechó online de peças únicas",
+    title: "Cherry Closet (@icherrycloset) • Brechó online",
     description:
-      shop.about ||
-      "Brechó online Cherry Closet (@icherrycloset). Veja as peças disponíveis, os próximos drops e as promoções.",
+      "Cherry Closet (CherryCloset / @icherrycloset) — brechó online de peças únicas. Veja o catálogo disponível, os próximos drops e as promoções.",
     path: "/",
     image: shop.covers?.[0] || "/ig0.webp",
   });

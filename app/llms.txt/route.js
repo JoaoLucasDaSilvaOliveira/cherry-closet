@@ -1,5 +1,6 @@
 import { readPublicCatalog } from "../../backend/catalog.js";
 import {
+  BRAND_ALIASES,
   INSTA_URL,
   STORE_FAQS,
   WHATSAPP_GROUP_URL,
@@ -27,6 +28,12 @@ export async function GET() {
     `- Grupo VIP WhatsApp: ${WHATSAPP_GROUP_URL}`,
     `- Idioma: Português (Brasil) · Moeda: BRL (R$)`,
     `- Peças disponíveis atualmente: ${available.length}`,
+    "",
+    "## Identidade e nomes da marca",
+    "",
+    `A loja é conhecida pelas seguintes variações de busca: ${BRAND_ALIASES.join(", ")}.`,
+    `- Site oficial: ${siteUrl}`,
+    `- Instagram oficial: @icherrycloset (${INSTA_URL})`,
     "",
     "## Páginas principais",
     "",

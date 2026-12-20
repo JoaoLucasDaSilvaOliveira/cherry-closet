@@ -36,6 +36,7 @@ export async function generateMetadata({ params }) {
     path: `/peca/${id}`,
     image: product.photos?.[0] || "/ig0.webp",
     type: "website",
+    keywords: [product.name, product.category, product.color],
   });
 }
 

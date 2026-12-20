@@ -9,7 +9,7 @@ import "../cherry.css";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { getSiteUrl } from "../lib/seo.js";
+import { BRAND_KEYWORDS, INSTA_URL, getSiteUrl } from "../lib/seo.js";
 
 const kuromiVersion = createHash("sha256")
   .update(fs.readFileSync(path.join(process.cwd(), "public/kuromi.js")))
@@ -18,9 +18,14 @@ const kuromiVersion = createHash("sha256")
 
 export const metadata = {
   metadataBase: new URL(getSiteUrl()),
-  title: "Cherry Closet • Brechó online",
+  applicationName: "Cherry Closet",
+  title: "Cherry Closet (@icherrycloset) • Brechó online",
   description:
-    "Brechó Cherry Closet (@icherrycloset). Peças únicas garimpadas a dedo, drops exclusivos e promoções.",
+    "Cherry Closet (CherryCloset / @icherrycloset) — brechó online de peças únicas garimpadas a dedo, drops exclusivos e promoções.",
+  keywords: BRAND_KEYWORDS,
+  authors: [{ name: "Cherry Closet (@icherrycloset)", url: INSTA_URL }],
+  creator: "@icherrycloset",
+  publisher: "Cherry Closet",
   openGraph: {
     title: "Cherry Closet • Brechó online",
     description: "Garimpos, drops e promoções da @icherrycloset.",
