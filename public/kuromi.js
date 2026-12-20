@@ -6,6 +6,7 @@
   function configure(s,g){
     if(Number.isFinite(+s)) mobileSize=Math.min(96,Math.max(24,+s));
     if(Number.isFinite(+g)) gap=Math.min(60,Math.max(0,+g));
+    if(touching) update(touchTarget?.isConnected?touchTarget:root);
   }
   configure(config.touchSize,config.gap);
   window.Kuromi?.destroy?.();
@@ -38,6 +39,8 @@
   let active='', x=0, y=0, dx=0, dy=0, dialog=null, mouseInside=false;
   const positionKey='kuromi.mousePosition';
   const root = document.documentElement;
+  const viewport=window.visualViewport;
+  let touchTarget=null, touchBounds;
   function hide(){
     root.removeAttribute('data-kuromi-active');
     if(img.matches(':popover-open')) img.hidePopover();
@@ -69,19 +72,34 @@
       img.style.display='block';
       active=name;
     }
-    let left=x-dx, top=y-dy;
     const width=touching?mobileSize:size;
+    img.style.width=img.style.height=width+'px';
     if(touching){
       root.removeAttribute('data-kuromi-active');
-      const w=window.visualViewport?.width || window.innerWidth;
-      const h=window.visualViewport?.height || window.innerHeight;
-      left=x+gap+width+4<=w?x+gap:x-gap-width;
-      top=y-gap-width>=4?y-gap-width:y+gap;
-      left=Math.max(4,Math.min(left,w-width-4));
-      top=Math.max(4,Math.min(top,h-width-4));
-    } else root.setAttribute('data-kuromi-active','');
-    img.style.width=img.style.height=width+'px';
-    img.style.transform='translate3d('+left+'px,'+top+'px,0)';
+      positionTouch();
+    }else{
+      root.setAttribute('data-kuromi-active','');
+      img.style.transform='translate3d('+(x-dx)+'px,'+(y-dy)+'px,0)';
+    }
+  }
+  function measureTouchViewport(){
+    const left=viewport?.offsetLeft||0;
+    const top=viewport?.offsetTop||0;
+    touchBounds={left,top,right:left+(viewport?.width||innerWidth),bottom:top+(viewport?.height||innerHeight)};
+  }
+  function positionTouch(){
+    const {left,top,right,bottom}=touchBounds;
+    const width=mobileSize;
+    const nextX=x+gap+width+4<=right?x+gap:x-gap-width;
+    const nextY=y-gap-width>=top+4?y-gap-width:y+gap;
+    const clampedX=Math.max(left+4,Math.min(nextX,right-width-4));
+    const clampedY=Math.max(top+4,Math.min(nextY,bottom-width-4));
+    img.style.transform='translate3d('+clampedX+'px,'+clampedY+'px,0)';
+  }
+  function resizeTouchViewport(){
+    if(!touching) return;
+    measureTouchViewport();
+    positionTouch();
   }
   function clearFade(){
     clearTimeout(timer);
@@ -90,6 +108,7 @@
     img.style.opacity='1';
   }
   function reset(){
+    touchTarget=null;
     touching=false;
     clearFade();
     hide();
@@ -104,17 +123,26 @@
   function touch(e){
     mouseInside=false;
     if(e.touches.length!==1) return reset();
+    const point=e.touches[0];
+    x=point.clientX; y=point.clientY;
     if(e.type==='touchstart'){
       clearFade();
       touching=true;
-    }
-    if(!touching) return;
-    x=e.touches[0].clientX; y=e.touches[0].clientY;
-    update(document.elementFromPoint(x,y));
+      // A touch keeps its original target while the browser scrolls the page.
+      touchTarget=point.target;
+      measureTouchViewport();
+      update(touchTarget);
+    }else if(touching) positionTouch();
   }
   function release(e){
     if(!touching || e.touches.length) return reset();
+    const point=e.changedTouches[0];
+    if(point){
+      x=point.clientX; y=point.clientY;
+      positionTouch();
+    }
     touching=false;
+    touchTarget=null;
     timer=setTimeout(()=>{
       if(reduced.matches) return hide();
       img.style.transition='opacity 160ms ease-out';
@@ -161,10 +189,21 @@
   on(window,'pageshow',restorePosition);
   on(document,'visibilitychange',()=>{if(document.hidden) reset(); else restorePosition()});
   on(document,'dragstart',reset);
-  on(document,'scroll',()=>{if(active&&(touching||root.hasAttribute('data-kuromi-active'))) update(document.elementFromPoint(x,y))});
+  on(document,'scroll',()=>{if(active&&!touching&&root.hasAttribute('data-kuromi-active')) update(document.elementFromPoint(x,y))});
+  on(window,'resize',resizeTouchViewport);
+  if(viewport){
+    on(viewport,'resize',resizeTouchViewport);
+    on(viewport,'scroll',resizeTouchViewport);
+  }
   on(reduced,'change',reset);
-  const observer=new MutationObserver(()=>{
-    if(active&&(touching||root.hasAttribute('data-kuromi-active'))) update(document.elementFromPoint(x,y));
+  const observer=new MutationObserver(records=>{
+    if(!active) return;
+    if(touching){
+      if(!touchTarget?.isConnected){
+        touchTarget=root;
+        update(touchTarget);
+      }else if(records.some(record=>record.type==='attributes'&&record.target.contains(touchTarget))) update(touchTarget);
+    }else if(root.hasAttribute('data-kuromi-active')) update(document.elementFromPoint(x,y));
   });
   observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['open','aria-busy','disabled','aria-disabled','data-kuromi']});
   restorePosition();
