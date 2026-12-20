@@ -1,4 +1,5 @@
 .env*
+.next/
 data/
 backups/
 tmp/

@@ -4,9 +4,9 @@
   "description": "",
   "scripts": {
     "test": "node --test shop.test.js && node checks/persistence.mjs",
-    "dev": "npm run build && node --env-file-if-exists=.env.development.local server.js --dev",
-    "start": "npm run build && node --env-file-if-exists=.env server.js",
-    "build": "vite build && node backend/admin-page.js",
+    "dev": "next dev",
+    "start": "next start",
+    "build": "next build",
     "check": "npm run build && node checks/flow.mjs",
     "backup": "node --env-file=.env backend/export.js",
     "migrate": "node --env-file=.env backend/migrate.js",
@@ -21,10 +21,10 @@
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/queue": "^0.12.0",
     "lucide-react": "^1.91.0",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
-    "vite": "^8.4.2",
     "web-push": "^4.0.0"
   },
   "devDependencies": {

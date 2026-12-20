@@ -1,16 +1,17 @@
+"use client";
+
 import {
   campaignHighlights,
   campaignOffer,
   validOffer,
   priceFor,
-} from "./pricing.js";
+} from "../pricing.js";
 import React, {
   useState as state,
   useEffect as effect,
   useLayoutEffect,
   useRef,
 } from "react";
-import { createRoot } from "react-dom/client";
 import {
   Bell,
   Truck,
@@ -47,14 +48,6 @@ import {
   Clock,
   Copy,
 } from "lucide-react";
-import "@fontsource/dm-sans/latin-400.css";
-import "@fontsource/dm-sans/latin-600.css";
-import "@fontsource/fraunces/latin-500.css";
-import "@fontsource/italianno/latin-400.css";
-import "./style.css";
-import "./finish.css";
-import "./product.css";
-import "./cherry.css";
 import {
   removeFromDrop,
   cancelSale,
@@ -62,7 +55,7 @@ import {
   display,
   phase,
   salesReport,
-} from "./shop";
+} from "../shop.js";
 const money = (x) =>
   x.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const date = (x) =>
@@ -363,7 +356,7 @@ function usePageBusy(busy) {
     return () => document.documentElement.removeAttribute("aria-busy");
   }, [busy]);
 }
-function App() {
+export default function App() {
   const [msg, set] = state("");
   const timer = useRef();
   notice = (t) => {
@@ -3836,4 +3829,3 @@ function Admin() {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);

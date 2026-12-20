@@ -15,18 +15,38 @@ const env = {
   BACKUP_DIR: join(dir, "backup"),
 };
 const origin = "http://127.0.0.1:4186";
+if (!existsSync(".next/BUILD_ID")) {
+  execFileSync(
+    process.execPath,
+    ["./node_modules/next/dist/bin/next", "build"],
+    { stdio: "inherit" },
+  );
+}
+async function waitReady(server, url) {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) {
+      throw Error("Servidor de teste indisponível");
+    }
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw Error("Servidor de teste indisponível");
+}
 async function session(data, check) {
-  const server = spawn(process.execPath, ["server.js"], {
-    env: { ...env, DATA_DIR: data },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  const server = spawn(
+    process.execPath,
+    ["./node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "4186"],
+    {
+      env: { ...env, DATA_DIR: data, DATABASE_URL: "" },
+      stdio: ["ignore", "pipe", "inherit"],
+    },
+  );
   try {
-    await Promise.race([
-      once(server.stdout, "data"),
-      once(server, "exit").then(() => {
-        throw Error("Servidor de teste indisponível");
-      }),
-    ]);
+    await waitReady(server, origin + "/api/shop");
     let cookie = "";
     const post = (path, body) =>
       fetch(origin + "/api/" + path, {

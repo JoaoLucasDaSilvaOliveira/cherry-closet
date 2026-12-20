@@ -9,22 +9,33 @@ const browser = await chromium.launch({
 });
 const p = await browser.newPage();
 const tmp = mkdtempSync(join(tmpdir(), "cherry-check-"));
-const server = spawn(process.execPath, ["server.js"], {
-  env: {
-    ...process.env,
-    HOST: "127.0.0.1",
-    PORT: "4185",
-    DATA_DIR: tmp,
-    ADMIN_PASSWORD: "testonly",
+const server = spawn(
+  process.execPath,
+  ["./node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "4185"],
+  {
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: "4185",
+      DATA_DIR: tmp,
+      ADMIN_PASSWORD: "testonly",
+      DATABASE_URL: "",
+    },
+    stdio: ["ignore", "pipe", "inherit"],
   },
-  stdio: ["ignore", "pipe", "inherit"],
-});
-await Promise.race([
-  once(server.stdout, "data"),
-  once(server, "exit").then(() => {
+);
+const deadline = Date.now() + 15000;
+while (true) {
+  if (server.exitCode !== null)
     throw Error("Falha ao iniciar servidor temporário");
-  }),
-]);
+  try {
+    const res = await fetch("http://127.0.0.1:4185/api/shop");
+    if (res.ok) break;
+  } catch {}
+  if (Date.now() >= deadline)
+    throw Error("Falha ao iniciar servidor temporário");
+  await new Promise((r) => setTimeout(r, 100));
+}
 import assert from "node:assert/strict";
 const base = "http://127.0.0.1:4185",
   goto = (x) => p.goto(base + x),

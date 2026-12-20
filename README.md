@@ -6,15 +6,15 @@ Vitrine de brechó com catálogo, favoritos, drops e painel administrativo. A co
 
 Use Node.js 24 ou superior. Execute `npm ci` e `npm run dev`. Abra o endereço indicado no terminal e acesse /admin para gerenciar a loja.
 
-- `npm run dev` usa a branch de desenvolvimento via .env.development.local. Começa em 4173 e tenta outra porta se necessário.
-- `npm start` usa a base principal via .env. Alterações aqui afetam a mesma base da publicação. Para trocar a porta use PORT.
+- `npm run dev` inicia o servidor de desenvolvimento Next.js (App Router com SPA no cliente). Por padrão usa a porta 3000 (ou `-p 4173` se preferir).
+- `npm run build` compila a aplicação Next.js em `.next` e `npm start` executa o servidor de produção. Alterações com `.env` apontando para a base principal afetam a mesma base da publicação.
 - DATABASE_URL já definida no ambiente tem precedência. Sem conexão configurada, apenas o servidor local usa SQLite em DATA_DIR (padrão data). Essa cópia não sincroniza com Neon. O painel local usa data/senha.txt na ausência de ADMIN_PASSWORD. Não envie esses arquivos ao Git.
 
-## Vercel e Netlify
+## Vercel
 
-Importe o projeto pela raiz com Node 24, comando `npm run build` e saída `dist`. A Vercel usa vercel.json e api/[action].js. A Netlify usa netlify.toml e netlify/functions/cherry.mjs. O deploy precisa incluir as funções.
+Importe o projeto pela raiz com Node 24 e preset **Next.js**. As rotas `/api/[action]`, `/api/reminders` e `/uploads/[file]` são atendidas pelos Route Handlers em `app/`. O arquivo `vercel.json` configura apenas o cron diário (`/api/schedule`) e o trigger da fila de lembretes (`app/api/reminders/route.js`).
 
-Cadastre duas variáveis secretas no ambiente de execução das funções, sem prefixo VITE_. Use DATABASE_URL da base principal (.env) em produção e a URL isolada de .env.development.local para previews. Defina ADMIN_PASSWORD com uma senha longa, exclusiva e diferente da provisória. Não coloque a senha no navegador, no Git ou em arquivos públicos. Reimplante após mudar as variáveis.
+Cadastre duas variáveis secretas no ambiente de execução das funções, sem prefixo `NEXT_PUBLIC_`. Use DATABASE_URL da base principal (.env) em produção e a URL isolada de .env.development.local para previews. Defina ADMIN_PASSWORD com uma senha longa, exclusiva e diferente da provisória. Não coloque a senha no navegador, no Git ou em arquivos públicos. Reimplante após mudar as variáveis.
 
 Verifique /api/shop, /admin, uma foto enviada e um produto por link direto. Para instalar o painel no iPhone, abra /admin em HTTPS no Safari e use Compartilhar → Adicionar à Tela de Início. O painel requer conexão.
 
