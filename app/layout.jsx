@@ -48,7 +48,10 @@ export const metadata = {
     title: "Cherry",
   },
   verification: {
-    google: "XHI69Ozf4ZXg_5mGx3lliS8lQlPdUnxPnG02V-BhZSw",
+    google: [
+      "XHI69Ozf4ZXg_5mGx3lliS8lQlPdUnxPnG02V-BhZSw",
+      "mZWCkOL8yas7j8RJo9pALF7HBsPfLEFJDQvTjtFRNxU",
+    ],
   },
   other: {
     "page-type": "product",
