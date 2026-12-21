@@ -16,13 +16,12 @@ export async function generateMetadata({ searchParams }) {
       noindex: true,
     });
   }
-  const shop = await readPublicCatalog();
   return buildMetadata({
     title: "Cherry Closet | Brechó Online Y2K",
     description:
       "Achadinhos únicos com vibe anos 2000, laços e estética coquette. Garimpos Y2K escolhidos a dedo pra montar looks fofos, exclusivos e cheios de charme.",
     path: "/",
-    image: shop.covers?.[0] || "/ig0.webp",
+    image: "/share-home.png",
   });
 }
 
