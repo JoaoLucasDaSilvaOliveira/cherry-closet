@@ -41,7 +41,7 @@ export const metadata = {
     images: ["/ig0.webp"],
   },
   icons: {
-    icon: "/cherry.svg",
+    icon: { url: "/apple180.png", type: "image/png", sizes: "180x180" },
     apple: "/apple180.png",
   },
   appleWebApp: {
