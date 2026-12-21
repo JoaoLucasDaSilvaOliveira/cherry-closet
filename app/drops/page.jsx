@@ -6,9 +6,9 @@ import { buildMetadata, collectionPageJsonLd } from "../../lib/seo.js";
 export const dynamic = "force-dynamic";
 
 export const metadata = buildMetadata({
-  title: "Drops e promoções • Cherry Closet",
+  title: "Drops e Promoções | Cherry Closet",
   description:
-    "Confira os próximos drops exclusivos e as promoções ativas do brechó online Cherry Closet (@icherrycloset).",
+    "Próximos drops e promoções de achadinhos únicos Y2K e coquette da Cherry Closet.",
   path: "/drops",
 });
 

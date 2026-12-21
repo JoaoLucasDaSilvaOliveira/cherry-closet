@@ -1458,7 +1458,7 @@ function Product({ p, favs, toggle, s }) {
   const [photo, set] = state(0),
     [zoom, show] = state(false);
   effect(() => {
-    document.title = (p?.name || "Peça indisponível") + " • Cherry Closet";
+    document.title = (p?.name || "Peça indisponível") + " | Cherry Closet";
   }, [p?.name]);
   if (!p)
     return (

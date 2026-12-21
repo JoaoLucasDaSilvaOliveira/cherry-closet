@@ -6,9 +6,9 @@ import { buildMetadata, collectionPageJsonLd } from "../../lib/seo.js";
 export const dynamic = "force-dynamic";
 
 export const metadata = buildMetadata({
-  title: "Garimpo rápido • Cherry Closet",
+  title: "Garimpo Rápido | Cherry Closet",
   description:
-    "Explore as peças disponíveis do brechó online Cherry Closet de forma rápida e salve suas favoritas.",
+    "Explore os achadinhos Y2K e coquette disponíveis na Cherry Closet e salve suas peças favoritas.",
   path: "/descobrir",
 });
 

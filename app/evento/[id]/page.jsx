@@ -11,7 +11,7 @@ export async function generateMetadata({ params }) {
   const event = shop.events.find((e) => e.id === id);
   if (!event) {
     return buildMetadata({
-      title: "Campanha indisponível • Cherry Closet",
+      title: "Campanha indisponível | Cherry Closet",
       description: "Esta campanha não está ativa na Cherry Closet.",
       path: `/evento/${id}`,
       noindex: true,
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }) {
     shop.covers?.[0] ||
     "/ig0.webp";
   return buildMetadata({
-    title: `${event.name} • ${event.type} • Cherry Closet`,
+    title: `${event.name} | ${event.type} | Cherry Closet`,
     description:
       event.note ||
       `${event.type} ${event.name} no brechó online Cherry Closet (@icherrycloset). Peças únicas por tempo limitado.`,

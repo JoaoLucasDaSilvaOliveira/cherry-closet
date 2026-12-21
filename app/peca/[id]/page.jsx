@@ -11,7 +11,7 @@ export async function generateMetadata({ params }) {
   const product = shop.products.find((p) => p.id === id);
   if (!product) {
     return buildMetadata({
-      title: "Peça indisponível • Cherry Closet",
+      title: "Peça indisponível | Cherry Closet",
       description: "Esta peça não está mais disponível na Cherry Closet.",
       path: `/peca/${id}`,
       noindex: true,
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }) {
     .filter(Boolean)
     .join(" ");
   return buildMetadata({
-    title: `${product.name} • Cherry Closet`,
+    title: `${product.name} | Cherry Closet`,
     description: desc,
     path: `/peca/${id}`,
     image: product.photos?.[0] || "/ig0.webp",

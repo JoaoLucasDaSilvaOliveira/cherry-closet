@@ -6,9 +6,9 @@ import { buildMetadata, collectionPageJsonLd } from "../../lib/seo.js";
 export const dynamic = "force-dynamic";
 
 export const metadata = buildMetadata({
-  title: "Peças vendidas • Cherry Closet",
+  title: "Peças Vendidas | Cherry Closet",
   description:
-    "Galeria de achadinhos e peças únicas já vendidas no brechó online Cherry Closet (@icherrycloset).",
+    "Galeria de achadinhos Y2K e peças únicas já vendidas no brechó online Cherry Closet.",
   path: "/vendidas",
 });
 

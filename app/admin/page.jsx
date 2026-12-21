@@ -3,7 +3,7 @@ import SpaShell from "../_components/spa-shell.jsx";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Painel • Cherry Closet",
+  title: "Painel | Cherry Closet",
   manifest: "/painel.webmanifest",
   robots: {
     index: false,

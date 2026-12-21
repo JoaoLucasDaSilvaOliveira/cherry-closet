@@ -10,17 +10,17 @@ export async function generateMetadata({ searchParams }) {
   const q = typeof sp?.q === "string" ? sp.q.trim() : "";
   if (q) {
     return buildMetadata({
-      title: `Busca por "${q}" • Cherry Closet`,
-      description: `Resultados da busca por ${q} no brechó online Cherry Closet (@icherrycloset).`,
+      title: `Busca por "${q}" | Cherry Closet`,
+      description: `Resultados da busca por ${q} no brechó online Cherry Closet.`,
       path: `/?q=${encodeURIComponent(q)}`,
       noindex: true,
     });
   }
   const shop = await readPublicCatalog();
   return buildMetadata({
-    title: "Cherry Closet (@icherrycloset) • Brechó online",
+    title: "Cherry Closet | Brechó Online Y2K",
     description:
-      "Cherry Closet (CherryCloset / @icherrycloset) — brechó online de peças únicas. Veja o catálogo disponível, os próximos drops e as promoções.",
+      "Achadinhos únicos com vibe anos 2000, laços e estética coquette. Garimpos Y2K escolhidos a dedo pra montar looks fofos, exclusivos e cheios de charme.",
     path: "/",
     image: shop.covers?.[0] || "/ig0.webp",
   });

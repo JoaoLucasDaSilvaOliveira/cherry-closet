@@ -19,16 +19,17 @@ const kuromiVersion = createHash("sha256")
 export const metadata = {
   metadataBase: new URL(getSiteUrl()),
   applicationName: "Cherry Closet",
-  title: "Cherry Closet (@icherrycloset) • Brechó online",
+  title: "Cherry Closet | Brechó Online Y2K",
   description:
-    "Cherry Closet (CherryCloset / @icherrycloset) — brechó online de peças únicas garimpadas a dedo, drops exclusivos e promoções.",
+    "Achadinhos únicos com vibe anos 2000, laços e estética coquette. Garimpos Y2K escolhidos a dedo pra montar looks fofos, exclusivos e cheios de charme.",
   keywords: BRAND_KEYWORDS,
   authors: [{ name: "Cherry Closet (@icherrycloset)", url: INSTA_URL }],
   creator: "@icherrycloset",
   publisher: "Cherry Closet",
   openGraph: {
-    title: "Cherry Closet • Brechó online",
-    description: "Garimpos, drops e promoções da @icherrycloset.",
+    title: "Cherry Closet | Brechó Online Y2K",
+    description:
+      "Achadinhos únicos com vibe anos 2000, laços e estética coquette. Garimpos Y2K escolhidos a dedo pra montar looks fofos e exclusivos.",
     siteName: "Cherry Closet",
     locale: "pt_BR",
     images: ["/ig0.webp"],
@@ -36,8 +37,9 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Cherry Closet • Brechó online",
-    description: "Garimpos, drops e promoções da @icherrycloset.",
+    title: "Cherry Closet | Brechó Online Y2K",
+    description:
+      "Achadinhos únicos com vibe anos 2000, laços e estética coquette. Garimpos Y2K escolhidos a dedo.",
     images: ["/ig0.webp"],
   },
   icons: {

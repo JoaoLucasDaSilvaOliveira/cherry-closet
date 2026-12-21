@@ -6,9 +6,9 @@ import { buildMetadata, bioPageJsonLd } from "../../lib/seo.js";
 export const dynamic = "force-dynamic";
 
 export const metadata = buildMetadata({
-  title: "Cherry Closet (@icherrycloset) • Links oficiais e Instagram",
+  title: "Links | Cherry Closet",
   description:
-    "Todos os links oficiais da Cherry Closet (CherryCloset / brechó Cherry / @icherrycloset): catálogo completo, drops, garimpo rápido, Instagram oficial e plataformas de compra.",
+    "Atalhos oficiais da Cherry Closet: catálogo de achadinhos Y2K e coquette, próximos drops, garimpo rápido e Instagram.",
   path: "/bio",
 });
 

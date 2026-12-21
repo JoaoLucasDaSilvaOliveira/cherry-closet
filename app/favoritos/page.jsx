@@ -5,7 +5,7 @@ import { buildMetadata } from "../../lib/seo.js";
 export const dynamic = "force-dynamic";
 
 export const metadata = buildMetadata({
-  title: "Favoritos • Cherry Closet",
+  title: "Favoritos | Cherry Closet",
   description: "Suas peças favoritas salvas no brechó online Cherry Closet.",
   path: "/favoritos",
   noindex: true,
